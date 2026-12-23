@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow semanti
 
 ## [Unreleased]
 
+- Breaking: native Windows support and the maintenance scripts `scripts/check_docs_impact.py`, `check_docs_links.py`, `check_harness_docs.py`, `check_harness_contract.py`, and `scan_prompt_sources.py` are removed. On Windows, delete the `agents-update` scheduled task, then clone and deploy inside WSL; to stay on native Windows, check out `v6.0.1`. Drop the removed scripts from saved commands: `scripts/lint_prompts.py` now finds hidden Unicode and network-to-shell commands, and lychee checks anchors. Rendered prompts and roles do not change (#254).
+
 - Codex `apex` moves to `gpt-6.3-astra`, and Command Code `mid` and `flagship` to `claude-sonnet-5-6` and `claude-opus-5-6`; the Claude prompt says which aliases differ by provider. Redeploy the prompts and the Codex and Command Code roles to pick them up (#250).
 - The `consolidate-agents-md` skill checksums every listed memory file, clears only checksummed files, stops on any error, and keeps backups under `${XDG_STATE_HOME:-$HOME/.local/state}/consolidate-agents-md`; reinstall the skill to pick it up (#252).
 - The release workflow waits up to 40 minutes for the tagged commit's CI and Security runs instead of failing when one is not registered or finished yet (#253).

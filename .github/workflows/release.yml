@@ -71,24 +71,13 @@ jobs:
             sleep "$CHECK_POLL_SECONDS"
           done
 
-      - name: Check documentation impact for the release range
-        run: |
-          previous=""
-          if [ -n "$(git tag -l 'v*' --merged "${GITHUB_REF_NAME}^")" ]; then
-            previous="$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^")"
-          fi
-          if [ -n "$previous" ]; then
-            python3 scripts/check_docs_impact.py --release-tag "$GITHUB_REF_NAME" --base "$previous"
-          else
-            python3 scripts/check_docs_impact.py --release-tag "$GITHUB_REF_NAME"
-          fi
-
-      - name: Check documentation links and commands
-        run: python3 scripts/check_docs_links.py
-
       - name: Extract release notes from the changelog
         run: |
           version="${GITHUB_REF_NAME#v}"
+          if ! grep -qE "^## \[${version//./[.]}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no dated section for $version"
+            exit 1
+          fi
           awk -v v="$version" '
             index($0, "## [" v "]") == 1 { found = 1; next }
             found && (/^## \[/ || /^\[[^]]+\]: /) { exit }

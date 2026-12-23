@@ -57,36 +57,13 @@ If `python` is not found, activate the environment or use the shell launcher.
 The workflow installer needs no third-party packages; a missing `import yaml`
 now affects only the test suite, not installation.
 
-## Windows (Native PowerShell)
+## Windows
 
-The bash wrappers are POSIX-only; on native Windows use the shipped PowerShell
-launchers. They resolve the same interpreter order as the bash launchers
-(`AGENTS_PYTHON`, then the checkout `.venv`, then `python`/`python3`, then the
-`py -3` launcher) and mirror their behavior. From the checkout root, first
-verify that `py -3` selects Python 3.11 or newer and create the environment:
+Native Windows is not supported. Install [WSL](https://learn.microsoft.com/windows/wsl/install) and run
+every command in this guide inside it. A WSL install reads the WSL home, separate from a native Windows
+install, so run the coding agent in WSL too.
 
-```powershell
-py -3 --version
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt --require-hashes
-```
-
-Activation is optional for the launchers, which find `.venv\Scripts\python.exe`
-automatically. Use the environment's executable directly if activation is disabled:
-`./.venv/Scripts/python.exe -m pytest -q`.
-
-```powershell
-./scripts/sync-ai-prompts.ps1 --check
-./scripts/render-agents.ps1 --check
-./scripts/render-invariants.ps1 --dry-run
-```
-
-PowerShell 7+ (`pwsh`) is expected. Rendered writes are LF and backup names are
-Windows-safe. Run inside WSL to use the bash wrappers unchanged; a WSL install
-reads the WSL home, separate from a native Windows install. Point both at one
-home with the native env var (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `HERMES_HOME`)
-if you want a shared config.
+## Components
 
 Each component deploys separately. `scripts/update` runs the prompt, Hermes, subagent, and invariants-hook deploys in order for the harnesses in `prompts/deploy-targets.txt`; the consolidation skill and project files stay manual:
 
@@ -110,8 +87,7 @@ result, and stop on any failure. Steps marked **ask** need the user's answer; do
    so a `main` clone stays on stable releases. Check: `git status` shows a clean `main`.
 2. **Python**: follow [Prerequisites](#prerequisites). Check: `python3 --version` is 3.11 or newer.
    Rendering and deploying need only the standard library.
-3. **Detect** installed harnesses: `scripts/update --detect` (`./scripts/update.ps1 --detect` on native
-   Windows). It prints one supported harness per line with the evidence found (a binary on PATH, or the
+3. **Detect** installed harnesses: `scripts/update --detect`. It prints one supported harness per line with the evidence found (a binary on PATH, or the
    config home this repo would deploy to, including customized homes such as `CODEX_HOME`). A harness it
    misses can still be listed by hand in the next step.
 4. **ask** which harnesses to manage, then write them to `prompts/deploy-targets.txt`, one per line
@@ -119,9 +95,9 @@ result, and stop on any failure. Steps marked **ask** need the user's answer; do
    `scripts/sync-ai-prompts --list-targets` (rules files) and `scripts/render-agents --list-targets`
    (subagent dirs). Customized homes (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`,
    `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE`, `HERMES_HOME`,
-   `HERMES_CONFIG_PATH`, `LOCALAPPDATA`) are honored when they are set in this shell.
+   `HERMES_CONFIG_PATH`) are honored when they are set in this shell.
    Hermes is different: its global rules merge into `agent.coding_instructions` in `$HERMES_HOME/config.yaml`
-   (default `~/.hermes/config.yaml`, or `%LOCALAPPDATA%\hermes\config.yaml` on native Windows),
+   (default `~/.hermes/config.yaml`),
    shown by `scripts/render-hermes --dry-run`; ignore the `HERMES.md`
    project-file line in `--list-targets`. Every other target is one rules file plus six subagent files.
 5. **Optional overlays** (see [Local and private overlays](README.md#local-and-private-overlays)): copy
@@ -132,13 +108,12 @@ result, and stop on any failure. Steps marked **ask** need the user's answer; do
    not already set in the environment, since it overrides the file. If the user will edit or contribute
    to the repo, offer to list their private hosts and names in `prompts/private-patterns.txt` so lint
    catches them in any tracked file.
-6. **Preview**: `scripts/update --no-pull --dry-run` (`./scripts/update.ps1 --no-pull --dry-run` on
-   native Windows). It prints the effective overlay trust (`private
+6. **Preview**: `scripts/update --no-pull --dry-run`. It prints the effective overlay trust (`private
    overlay: sent to ...` and where the list came from), then every file it would write. Check: it ends with
    `update complete` and names only the confirmed targets. **ask** before continuing if any line says
    `would replace unmanaged`: that is content the user wrote (their own `CLAUDE.md`, `reviewer.md`, or
    Hermes `coding_instructions`), which deploy replaces after backing it up.
-7. **Deploy**: `scripts/update --no-pull` (`./scripts/update.ps1 --no-pull` on native Windows).
+7. **Deploy**: `scripts/update --no-pull`.
    Existing files are backed up to `.backups/` first. Check: it
    ends with `update complete`; its last steps are `--verify` (every role file present) and `--status`
    (managed global rules files in sync, excluding the Hermes YAML merge).
@@ -156,7 +131,7 @@ result, and stop on any failure. Steps marked **ask** need the user's answer; do
    Schedulers start with a minimal environment: copy into the job every
    variable the setup relied on (`AGENTS_PYTHON`, customized homes from step 4, `*_AGENTS_PATH` or
    `*_AGENTS_DIR` overrides, `AGENTS_PRIVATE_HARNESSES`, `AGENTS_UPDATE_BRANCHES`, and hook paths).
-   Include `PI_CONFIG_DIR`, `PI_PROFILE`, `HERMES_CONFIG_PATH`, and `LOCALAPPDATA` when used;
+   Include `PI_CONFIG_DIR`, `PI_PROFILE`, and `HERMES_CONFIG_PATH` when used;
    see [Environment variables](#environment-variables). Replace `<checkout>` with the real absolute path.
 
    ```bash
@@ -186,15 +161,8 @@ result, and stop on any failure. Steps marked **ask** need the user's answer; do
    WantedBy=timers.target
    ```
 
-   ```powershell
-   # Windows step 8: schedule ./scripts/update.ps1 without --no-pull
-   # Task Scheduler (PowerShell 7); the inner quotes keep paths with spaces intact
-   $script = "<checkout>\scripts\update.ps1"
-   schtasks /Create /SC DAILY /ST 06:30 /TN agents-update /TR "pwsh -NoProfile -File `"$script`""
-   ```
-
    Check: trigger the scheduled job itself once (`systemctl --user start agents-update.service`,
-   `schtasks /Run /TN agents-update`, or the cron command in a minimal shell such as `env -i HOME="$HOME"
+   or the cron command in a minimal shell such as `env -i HOME="$HOME"
    sh -c '...'`) and confirm it exits 0 and `--status` reports managed global rules in sync.
    Hermes YAML is excluded from `--status`; inspect its result separately.
 
@@ -253,8 +221,7 @@ GENERIC_AGENTS_PATH="$PWD/AGENTS.md" scripts/sync-ai-prompts --target generic --
 ### Hermes Global Rules
 
 Hermes has no global rules file. Merge the shared core into `agent.coding_instructions` in
-`$HERMES_HOME/config.yaml` (default `~/.hermes/config.yaml`, or
-`%LOCALAPPDATA%\hermes\config.yaml` on native Windows):
+`$HERMES_HOME/config.yaml` (default `~/.hermes/config.yaml`):
 
 ```bash
 scripts/render-hermes --dry-run
@@ -302,7 +269,7 @@ precedence over environment defaults where supported.
 | `AGENTS_UPDATE_BRANCHES` | Comma-separated subset of `main,develop` allowed to pull; empty allows none. |
 | `AGENTS_PRIVATE_HARNESSES` | Private-overlay trust list; overrides `prompts/private-harnesses.txt`. |
 | `AGENTS_PRIVATE_PATTERNS` | Additional comma- or newline-separated private markers for the leak linter. |
-| `AGENTS_OVERLAY_DIR` | Directory read for the gitignored overlay files (`local.md`, `private.md`, `private-harnesses.txt`, `private-patterns.txt`, `deploy-targets.txt`, `models.local.json`) instead of `prompts/`; an absolute path. The prompt source scan does not read files there. The test suite sets it to an empty directory. |
+| `AGENTS_OVERLAY_DIR` | Directory read for the gitignored overlay files (`local.md`, `private.md`, `private-harnesses.txt`, `private-patterns.txt`, `deploy-targets.txt`, `models.local.json`) instead of `prompts/`; an absolute path. `scripts/lint_prompts.py` scans them there for hidden Unicode and network-to-shell commands. The test suite sets it to an empty directory. |
 | `CLAUDE_AGENTS_PATH`, `CODEX_AGENTS_PATH`, `OPENCODE_AGENTS_PATH`, `COMMANDCODE_AGENTS_PATH` | Override the named harness's rules file. |
 | `ANTIGRAVITY_AGENTS_PATH`, `OMP_AGENTS_PATH`, `HERMES_AGENTS_PATH`, `GENERIC_AGENTS_PATH` | Override the named harness's rules file; Hermes here means project rules. |
 | `CLAUDE_AGENTS_DIR`, `CODEX_AGENTS_DIR`, `OPENCODE_AGENTS_DIR` | Override the named harness's role directory. |
@@ -313,7 +280,6 @@ precedence over environment defaults where supported.
 | `PI_CODING_AGENT_DIR` | Relocate Oh My Pi rules when no named profile takes precedence; task-agent discovery follows the profile or home. |
 | `HERMES_HOME` | Hermes home; global config defaults to `config.yaml` inside it. |
 | `HERMES_CONFIG_PATH` | Explicit Hermes global config file; takes precedence over `HERMES_HOME`. |
-| `LOCALAPPDATA` | Native Windows Hermes default is `%LOCALAPPDATA%\hermes\config.yaml` when set. |
 | `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH` | Override the invariants hook directory and Claude settings file. |
 | `HOME`, `USERPROFILE` | Platform home resolution and expansion of `~`. |
 | `PATH` | Executable discovery for launchers and updater detection. |
@@ -321,18 +287,9 @@ precedence over environment defaults where supported.
 
 ## Default Targets
 
-<!-- harness-targets:start -->
-| Harness | Support | Target | Notes |
-|---|---|---|---|
-| Claude Code | deployable | `~/.claude/CLAUDE.md` |  |
-| OpenAI Codex | deployable | `~/.codex/AGENTS.md` | Global path follows $CODEX_HOME (default ~/.codex); set CODEX_AGENTS_PATH when CODEX_HOME is customized. |
-| OpenCode | deployable | `~/.config/opencode/AGENTS.md` | Same home-relative path on macOS; on Windows run under WSL or use %USERPROFILE%\.config\opencode. |
-| Command Code | deployable | `~/.commandcode/AGENTS.md` |  |
-| Antigravity | deployable | `~/.gemini/GEMINI.md` | Desktop, IDE, and CLI share ~/.gemini/GEMINI.md; workspace rules live in .agents/rules/ (12k char cap per file). |
-| Oh My Pi | deployable | `~/.omp/agent/AGENTS.md` | Global path follows PI_CODING_AGENT_DIR (default ~/.omp/agent); named profiles use ~/.omp/profiles/<name>/agent. |
-| Hermes Agent | manual | `manual override via HERMES_AGENTS_PATH` | Global rules merge into agent.coding_instructions in $HERMES_HOME/config.yaml; project rules deploy to HERMES.md or AGENTS.override.md via HERMES_AGENTS_PATH. |
-| Generic AGENTS.md | manual | `manual override via GENERIC_AGENTS_PATH` | Project-level AGENTS.md for tools with no verified global rules path; deploy with GENERIC_AGENTS_PATH pointing at a project file. |
-<!-- harness-targets:end -->
+`scripts/sync-ai-prompts --list-targets` prints every harness with its support level and resolved path.
+Harnesses marked `manual` have no default path and need `HERMES_AGENTS_PATH` or `GENERIC_AGENTS_PATH`.
+[docs/harness-contract.md](docs/harness-contract.md) has the source and precedence rules for each path.
 
 Codex reads the global `AGENTS.md` and project `AGENTS.md` files under one combined cap
 (`project_doc_max_bytes`, 32 KiB by default). The rendered file is held to 32 KiB, so set
@@ -363,7 +320,7 @@ Oh My Pi reads task agents from `~/.omp/agent/agents`, or `~/.omp/profiles/<name
 renderers follow the same profile resolution; `OMP_AGENTS_DIR` overrides it.
 
 Hermes has no per-role prompt file, so its six roles are a manual paste; delegation is configured under
-`delegation:` in `~/.hermes/config.yaml` (or `%LOCALAPPDATA%\hermes\config.yaml` on native Windows).
+`delegation:` in `~/.hermes/config.yaml`.
 
 After a real deploy, `scripts/render-agents --verify` confirms all six role files exist in each harness's agent directory.
 
@@ -532,13 +489,13 @@ Mode flags are mutually exclusive: choose one of `--check`, `--deploy`, `--statu
 | | `update` (adds `dry_run`, `pull`, and `targets`, empty until they resolve) | `steps` | `step`, `exit` |
 | `scripts/install_workflow.py` | `dry-run` or `deploy` (adds `dry_run`) | `actions` | `action` (`would-install`, `installed`, `backup`), `path`, and `backup` for a backup |
 
-The check scripts (`scripts/check_*.py`, `scripts/lint_prompts.py`, `scripts/scan_prompt_sources.py`) have no `--json`; their exit-code contracts are documented separately. For example, the docs-impact check uses 2 for missing tooling or invalid usage.
+`scripts/lint_prompts.py` has no `--json`; it exits 0 when clean and 1 on findings.
 
 ## Recovery and removal
 
 Stop only the updater schedule you configured before recovering files. For the documented
-systemd setup, use `systemctl --user disable --now agents-update.timer`; for cron, launchd or
-Task Scheduler, remove only this checkout's job. Keep unrelated jobs and settings.
+systemd setup, use `systemctl --user disable --now agents-update.timer`; for cron or
+launchd, remove only this checkout's job. Keep unrelated jobs and settings.
 
 Deployments back up overwritten files in this checkout's `.backups/` directory by default;
 `install_workflow.py` uses `.backups/workflow-*/` bundles. The renderers accept `--backup-dir`.

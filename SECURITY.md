@@ -20,10 +20,17 @@ hook and Hermes config installers, the updater, and the consolidation skill with
 issues include:
 
 - a prompt or rendered output that can be used to exfiltrate secrets
-- injection-scan bypasses
+- hidden Unicode or a network-to-shell command that `scripts/lint_prompts.py` misses
 - unsafe deploy behavior, such as writing through symlinks or clobbering unrelated files
 - consolidation steps that delete or clear files outside their backup manifest
 - dependency vulnerabilities in the pinned tooling
+
+## Prompt Source Checks
+
+`scripts/lint_prompts.py` scans prompts, roles, skills, templates, and overlays for the two things a
+reviewer can miss: hidden Unicode and network-to-shell commands, including wrapped ones. It does not
+look for visible hostile text, such as override, exfiltration, or concealment instructions, hidden HTML,
+or destructive commands. Pull request review is the control for those.
 
 ## Updater Trust Model
 

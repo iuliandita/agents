@@ -118,25 +118,15 @@ scripts/
   render_hermes.py        # Hermes global-rules merger (agent.coding_instructions)
   render-hermes           # wrapper for the Hermes merger
   update.py               # pull, check, and redeploy everything for saved targets (cron-safe)
-  update                  # wrapper for the updater (update.ps1 on native Windows)
+  update                  # wrapper for the updater
   python-runtime.sh       # POSIX interpreter selection (sourced by bash wrappers)
-  python-runtime.ps1      # PowerShell interpreter selection (sourced by .ps1 wrappers)
-  sync-ai-prompts.ps1     # PowerShell counterparts of the bash launchers (native Windows)
-  render-agents.ps1
-  render-invariants.ps1
-  render-hermes.ps1
   install_workflow.py     # explicit-destination consolidation skill installer
   lint_prompts.py         # prompt-source linter
-  scan_prompt_sources.py  # prompt-injection scanner
-  check_harness_docs.py   # README/INSTALL harness-table drift check
-  check_harness_contract.py  # harness receipt completeness check
-  check_docs_impact.py    # docs-impact receipts and range/release checks
-  check_docs_links.py     # local links, anchors, and documented script commands
 assets/                   # logo and wordmark
 skills/consolidate-agents-md/  # portable project context workflow
 templates/project/        # opt-in shared and private instruction examples
 tests/                    # render, deploy, installer, lint, and CI regression tests
-docs/                     # harness contract, surfaces, legacy harnesses, maintenance, docs-impact lock
+docs/                     # harness contract, surfaces, legacy harnesses
 ```
 
 ## Local and Private Overlays
@@ -268,18 +258,7 @@ Codex only uses a custom role when the parent calls `spawn_agent` with `agent_ty
 
 ## Compatibility
 
-Seven harnesses are supported, each with a rules path verified against upstream docs, plus one generic project-level target. Receipts, overrides, and per-surface behavior live in [docs/harness-contract.md](docs/harness-contract.md) and [docs/surfaces.md](docs/surfaces.md).
-
-| Harness | Support | Global rules file |
-|---|---|---|
-| Claude Code | deployable | `~/.claude/CLAUDE.md` |
-| OpenAI Codex | deployable | `~/.codex/AGENTS.md` |
-| OpenCode | deployable | `~/.config/opencode/AGENTS.md` |
-| Command Code | deployable | `~/.commandcode/AGENTS.md` |
-| Antigravity | deployable | `~/.gemini/GEMINI.md` |
-| Oh My Pi | deployable | `~/.omp/agent/AGENTS.md` |
-| Hermes Agent | manual | project `HERMES.md` / `$HERMES_HOME/config.yaml` |
-| Generic AGENTS.md | manual | project `AGENTS.md` only |
+Seven harnesses are supported, each with a rules path verified against upstream docs: Claude Code, OpenAI Codex, OpenCode, Command Code, Antigravity, Oh My Pi, and Hermes Agent. A generic project-level `AGENTS.md` target covers other tools. Receipts, overrides, and per-surface behavior live in [docs/harness-contract.md](docs/harness-contract.md) and [docs/surfaces.md](docs/surfaces.md).
 
 `docs/surfaces.md` explains which CLI, IDE, and desktop surfaces read these files. The supported tools' coding surfaces share the deployed file. That includes Claude Desktop's Code tab, the Codex integration in the ChatGPT desktop app, OpenCode desktop, Antigravity's desktop, IDE, and CLI, and the Hermes desktop app. The account-synced chat surfaces do not.
 
@@ -306,15 +285,14 @@ scripts/render-agents --check
 scripts/render-agents --target claude,codex --verify
 ```
 
-`--status` exits 1 when a deployed rules file differs from a fresh render, and `--verify` checks only that role files exist. The full list of maintainer checks is in [CONTRIBUTING.md](CONTRIBUTING.md#checks-and-documentation). When a change touches prompt sources, renderers, deployment, overlays, or the workflow skill, update the affected docs and record a review receipt; see [docs/MAINTENANCE.md](docs/MAINTENANCE.md).
+`--status` exits 1 when a deployed rules file differs from a fresh render, and `--verify` checks only that role files exist. The full list of maintainer checks is in [CONTRIBUTING.md](CONTRIBUTING.md#checks-and-documentation). When a change touches prompt sources, renderers, deployment, overlays, or the workflow skill, update the affected docs in the same PR.
 
 ## GitHub Actions
 
-- `.github/workflows/ci.yml` runs on pull requests and on pushes to `develop` and `main`. The `lint` job runs the prompt lint, harness-doc and contract checks, the docs-impact guard against the PR base, the docs link and command check, the prompt-injection scan, the stack conventions check, actionlint, shell syntax checks, and the render checks. The `test` job runs pytest, Python compile checks, the PowerShell launcher check, and a dry-run render on Python 3.11 through 3.15. Separate jobs run macOS and Windows setup smoke tests on Python 3.11; the Windows job runs the PowerShell launchers. The `markdown` job runs a pinned markdownlint-cli2 over the root docs and `docs/`, and the `links` job runs lychee over the same files.
+- `.github/workflows/ci.yml` runs on pull requests and on pushes to `develop` and `main`. The `lint` job runs the prompt lint, the stack conventions check, actionlint, shell syntax checks, and the render checks. The `test` job runs pytest, Python compile checks, and a dry-run render on Python 3.11 through 3.15. The `macos-setup` job runs the tests and render smoke checks on macOS with Python 3.11. The `markdown` job runs a pinned markdownlint-cli2 over the root docs and `docs/`, and the `links` job runs lychee over the same files, including heading anchors.
 - `.github/workflows/security.yml` runs CodeQL, zizmor, and a secret scan (`secrets`) with a pinned gitleaks binary.
 - Every job has a timeout, every checkout sets `persist-credentials: false`, and Renovate groups action and pip updates and waits seven days before proposing a release.
-- `.github/workflows/release.yml` runs when a `v*` tag is pushed. It checks that the tag is on `main`, checks the docs-impact receipts for the range since the previous tag, the dated CHANGELOG section, and doc links and commands. It then creates or updates a GitHub release with that CHANGELOG section as the notes.
-- `.github/workflows/promptfoo-code-scan.yml` wires in Promptfoo's LLM security scanner for prompt-sensitive PRs when `PROMPTFOO_API_KEY` is configured. The Promptfoo GitHub App is the cleaner no-key setup if you want hosted PR comments without storing a token.
+- `.github/workflows/release.yml` runs when a `v*` tag is pushed. It checks that the tag is on `main`, that CI passed for the tagged commit, and that CHANGELOG.md has a dated section for the version. It then creates or updates a GitHub release with that CHANGELOG section as the notes.
 
 ## How the stack fits together
 
