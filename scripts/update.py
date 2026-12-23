@@ -3,9 +3,8 @@
 
 One command for first-time setup, manual refreshes, and a daily schedule. It pulls
 fast-forward only, refuses to run over local tracked edits, renders and checks, then
-deploys prompts, the Hermes merge, subagents, and the Claude and Antigravity invariants hooks for the
-listed harnesses, and finishes with a drift check. Any failing step stops the run with
-a non-zero exit so a scheduler can report it.
+deploys prompts, the Hermes merge, and subagents for the listed harnesses, and finishes with a
+drift check. Any failing step stops the run with a non-zero exit so a scheduler can report it.
 """
 from __future__ import annotations
 
@@ -49,7 +48,7 @@ from render_prompts import (
 )
 
 TARGETS_ENV = "AGENTS_DEPLOY_TARGETS"
-TARGETS_FILE = ("prompts", "deploy-targets.txt")
+TARGETS_FILE = "deploy-targets.txt"
 UPDATE_BRANCHES_ENV = "AGENTS_UPDATE_BRANCHES"
 UPDATE_BRANCHES = {"main", "develop"}
 
@@ -96,7 +95,7 @@ def parse_names(raw: str) -> list[str]:
 
 def load_targets(repo_root: Path, cli: str | None, env: dict[str, str] | None = None) -> list[str]:
     values = os.environ if env is None else env
-    path = overlay_dir(repo_root, values) / TARGETS_FILE[-1]
+    path = overlay_dir(repo_root, values) / TARGETS_FILE
     if cli is not None:
         names, source = parse_names(cli), "--targets"
     elif values.get(TARGETS_ENV, "").strip():
@@ -133,10 +132,6 @@ def plan(repo_root: Path, targets: list[str], dry_run: bool) -> list[list[str]]:
         steps.append([str(scripts / "render_hermes.py"), deploy_flag])
     if agent_targets:
         steps.append([str(scripts / "render_agents.py"), "--target", ",".join(agent_targets), deploy_flag])
-    hook_targets = [name for name in ("claude", "antigravity") if name in targets]
-    if hook_targets:
-        harness = hook_targets[0] if len(hook_targets) == 1 else "all"
-        steps.append([str(scripts / "render_invariants.py"), "--harness", harness, deploy_flag])
     if not dry_run:
         if agent_targets:
             steps.append([str(scripts / "render_agents.py"), "--target", ",".join(agent_targets), "--verify"])

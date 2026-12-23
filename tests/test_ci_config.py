@@ -23,14 +23,6 @@ def test_checkouts_do_not_persist_credentials():
                 assert "persist-credentials: false" in block, f"{workflow.name}:{index + 1}"
 
 
-def test_ci_smoke_tests_powershell_launchers_on_windows():
-    repo = Path(__file__).resolve().parents[1]
-    workflow = (repo / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-
-    assert "runs-on: windows-" in workflow
-    assert "./scripts/sync-ai-prompts.ps1 --target claude --check" in workflow
-
-
 def load_workflow(name):
     import yaml
 
@@ -87,10 +79,15 @@ def test_release_notes_come_from_the_tagged_changelog_section(tmp_path):
     assert "Older." not in text and "Not released yet." not in text and "example.test" not in text
 
 
-def test_release_notes_step_fails_without_a_section_for_the_tag(tmp_path):
-    result, _ = run_release_notes_step(tmp_path, "v9.9.9")
+@pytest.mark.parametrize("changelog,message", [
+    (RELEASE_CHANGELOG, "no dated section for 9.9.9"),
+    ("## [9.9.9]\n\n- Undated.\n", "no dated section for 9.9.9"),
+    ("## [9.9.9] - 2026-10-01\n\n## [9.9.8] - 2026-09-01\n\n- Older.\n", "no notes for 9.9.9"),
+])
+def test_release_notes_step_fails_without_a_dated_section_with_notes(tmp_path, changelog, message):
+    result, _ = run_release_notes_step(tmp_path, "v9.9.9", changelog)
     assert result.returncode == 1
-    assert "no notes for 9.9.9" in result.stdout
+    assert message in result.stdout
 
 
 def test_stack_conventions_step_is_blocking():
@@ -109,30 +106,63 @@ def test_release_notes_extract_from_the_real_changelog(tmp_path):
     assert "## [" not in text and "compare/" not in text
 
 
-@pytest.mark.parametrize("ci,security", [("success", "success"), ("failure", "success"), ("success", "cancelled"), ("missing", "success")])
-def test_release_requires_successful_checks_for_the_tagged_commit(tmp_path, ci, security):
+@pytest.mark.parametrize("ci,security,code", [
+    ("success", "success", 0),
+    ("failure", "success", 1),
+    ("success", "cancelled", 1),
+    ("in_progress", "failure", 1),
+    ("missing success", "success", 0),
+    ("api-error success", "success", 0),
+    ("success", "queued in_progress success", 0),
+    ("success", "missing", 1),
+    ("in_progress", "success", 1),
+])
+def test_release_requires_successful_checks_for_the_tagged_commit(tmp_path, ci, security, code):
     import os
+    import shutil
     import subprocess
 
-    steps = load_workflow("release.yml")["jobs"]["release"]["steps"]
-    step = next(s for s in steps if s["name"] == "Require successful CI for the tagged commit")
+    if not shutil.which("jq"):
+        pytest.skip("jq not installed")
+    job = load_workflow("release.yml")["jobs"]["release"]
+    step = next(s for s in job["steps"] if s["name"] == "Require successful CI for the tagged commit")
+    assert job["timeout-minutes"] * 60 > int(step["env"]["CHECK_WAIT_SECONDS"]) >= 30 * 60
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    commands = {
-        "git": '#!/bin/sh\nprintf "%s\\n" tagged-commit\n',
-        "gh": '#!/bin/sh\nprintf "%s\\n" "$*" >> "$REQUESTS"\ncase "$*" in\n  *ci.yml*) echo "$CI_RESULT";;\n  *) echo "$SECURITY_RESULT";;\nesac\n',
-    }
-    for name, body in commands.items():
+    # gh answers each poll with the next listed state, repeats the last, and applies the real --jq filter.
+    gh = """#!/bin/sh
+printf '%s\\n' "$*" >> "$REQUESTS"
+for filter; do :; done
+case "$*" in *ci.yml*) name=ci states="$CI_STATES" ;; *) name=security states="$SECURITY_STATES" ;; esac
+echo . >> "$POLLS.$name"
+polls=$(awk 'END {print NR}' "$POLLS.$name")
+set -- $states
+while [ "$polls" -gt 1 ] && [ "$#" -gt 1 ]; do shift; polls=$((polls - 1)); done
+case "$1" in
+  missing) runs='' ;;
+  api-error) exit 1 ;;
+  queued|in_progress) runs='{"status":"'$1'","conclusion":null}' ;;
+  *) runs='{"status":"completed","conclusion":"'$1'"}' ;;
+esac
+printf '{"workflow_runs":[%s]}' "$runs" | jq -r "$filter" | tr -d '\\r'
+"""
+    for name, body in {"git": '#!/bin/sh\nprintf "%s\\n" tagged-commit\n', "gh": gh}.items():
         path = bin_dir / name
-        path.write_text(body, encoding="utf-8")
+        path.write_text(body, encoding="utf-8", newline="\n")
         path.chmod(0o755)
     requests = tmp_path / "requests"
     env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", REQUESTS=str(requests),
-               GITHUB_REF_NAME="v1.0.0", GITHUB_REPOSITORY="example/repo", CI_RESULT=ci, SECURITY_RESULT=security)
-    result = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, capture_output=True, text=True)
-    assert result.returncode == (0 if ci == security == "success" else 1), result.stdout + result.stderr
+               POLLS=str(tmp_path / "polls"), GITHUB_REF_NAME="v1.0.0", GITHUB_REPOSITORY="example/repo",
+               CI_STATES=ci, SECURITY_STATES=security,
+               CHECK_WAIT_SECONDS="60" if code == 0 else "2", CHECK_POLL_SECONDS="0.1")
+    result = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, capture_output=True, text=True, timeout=60)
+    assert result.returncode == code, result.stdout + result.stderr
+    timed_out = "missing" in (ci, security) or (ci, security) == ("in_progress", "success")
+    assert ("timed out" in result.stdout) == timed_out, result.stdout
     calls = requests.read_text(encoding="utf-8").splitlines()
     assert all("-f head_sha=tagged-commit -f event=push -f branch=main" in call for call in calls)
+    if code and not timed_out:
+        assert len(calls) <= 2  # a terminal result fails on the first poll
 
 
 @pytest.fixture

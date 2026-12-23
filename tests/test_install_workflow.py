@@ -1,3 +1,7 @@
+import os
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -61,6 +65,16 @@ def test_overwrite_preserves_private_backups(repo, tmp_path, capsys):
     assert "private skill" not in capsys.readouterr().out
 
 
+def test_installed_files_are_owner_only(repo, tmp_path):
+    skills = tmp_path / "skills"
+    legacy = tmp_path / "command.md"
+    legacy.write_text("old command")
+    legacy.chmod(0o644)
+    assert install_workflow.main(["--skills-dir", str(skills), "--legacy-command", str(legacy), "--deploy"]) == 0
+    for target in (destination(skills), legacy):
+        assert target.stat().st_mode & 0o777 == 0o600
+
+
 @pytest.mark.parametrize("collision", ["ancestor_link", "file_link", "directory", "ancestor_file", "legacy_directory"])
 def test_late_invalid_target_prevents_all_writes(repo, tmp_path, collision):
     first = tmp_path / "first"
@@ -118,3 +132,50 @@ def test_workflow_backups_cap_long_destination_names(repo, tmp_path):
     backups = list((repo / ".backups").glob("workflow-*/*.bak"))
     assert len(backups) == 1 and len(backups[0].name) < 255
     assert backups[0].read_text() == "old command"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the documented blocks are POSIX shell")
+@pytest.mark.parametrize("case", ["unchanged", "changed-last", "not-checksummed", "not-archived", "changed-during-backup"])
+def test_consolidation_skill_shell_clears_only_verified_memory(tmp_path, case):
+    skill = Path(__file__).resolve().parents[1] / "skills" / "consolidate-agents-md" / "SKILL.md"
+    backup_block, verify_block, clear_block = re.findall(r"^```sh\n(.*?)^```$", skill.read_text(), re.M | re.S)
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path)}
+
+    def shell(script):
+        if sys.platform == "darwin":
+            script = script.replace("sha256sum", "shasum -a 256")
+        return subprocess.run(["sh", "-c", script], env=env, cwd=tmp_path, capture_output=True, text=True)
+
+    created = shell(backup_block)
+    assert created.returncode == 0, created.stderr
+    backup = Path(created.stdout.strip())
+    assert backup.parent == tmp_path / ".local" / "state" / "consolidate-agents-md"
+    assert backup.stat().st_mode & 0o777 == 0o700
+
+    memory = [tmp_path / "first fact.md", tmp_path / "last fact.md"]
+    for path in memory:
+        path.write_text(path.name)
+    listing = "\n".join(map(str, memory))  # no trailing newline
+    (backup / "manifest").write_text(str(memory[0]) if case == "not-archived" else listing)
+    (backup / "memory").write_text(listing)
+    race = f'tar() {{ command tar "$@" && {{ [ "$1" != -cf ] || echo new > "{memory[0]}"; }}; }}\n'
+    verified = shell(f"backup='{backup}'\n{race if case == 'changed-during-backup' else ''}{verify_block}")
+    if case in ("not-archived", "changed-during-backup"):
+        assert verified.returncode != 0
+        return
+    assert verified.returncode == 0, verified.stderr
+
+    if case == "changed-last":
+        memory[-1].write_text("changed after the backup")
+    if case == "not-checksummed":
+        memory.append(tmp_path / "extra.md")
+        memory[-1].write_text("never backed up")
+    (backup / "clear").write_text("\n".join(map(str, memory)))
+    cleared = shell(f"backup='{backup}'\n{clear_block}")
+
+    if case == "unchanged":
+        assert cleared.returncode == 0, cleared.stderr
+        assert not any(path.exists() for path in memory)
+    else:
+        assert cleared.returncode != 0
+        assert all(path.exists() for path in memory)

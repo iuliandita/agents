@@ -16,7 +16,7 @@ jobs:
   release:
     name: Publish GitHub release
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 50
     permissions:
       contents: write
       actions: read
@@ -38,36 +38,46 @@ jobs:
       - name: Require successful CI for the tagged commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # CI jobs may take 15 minutes and Security jobs 30; keep the job timeout above this.
+          CHECK_WAIT_SECONDS: "2400"
+          CHECK_POLL_SECONDS: "20"
         run: |
           commit="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
-          for workflow in ci.yml security.yml; do
-            conclusion="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
-              -f head_sha="$commit" -f event=push -f branch=main -f per_page=1 \
-              --jq '.workflow_runs[0].conclusion // "missing"')"
-            if [ "$conclusion" != "success" ]; then
-              echo "::error::$workflow for tagged commit $commit is $conclusion; rerun the release after CI succeeds"
+          deadline=$(( $(date +%s) + CHECK_WAIT_SECONDS ))
+          while :; do
+            waiting=""
+            for workflow in ci.yml security.yml; do
+              state="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+                -f head_sha="$commit" -f event=push -f branch=main -f per_page=1 \
+                --jq '.workflow_runs[0] | if . == null then "missing" elif .status != "completed" then .status else .conclusion end')" ||
+                state="api-error"
+              case "$state" in
+                success) ;;
+                missing | api-error | requested | waiting | pending | queued | in_progress) waiting="$waiting $workflow ($state)" ;;
+                *)
+                  echo "::error::$workflow for tagged commit $commit is $state; rerun the release after it succeeds"
+                  exit 1
+                  ;;
+              esac
+            done
+            if [ -z "$waiting" ]; then
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::timed out after ${CHECK_WAIT_SECONDS}s for tagged commit $commit:$waiting"
               exit 1
             fi
+            echo "waiting for:$waiting"
+            sleep "$CHECK_POLL_SECONDS"
           done
-
-      - name: Check documentation impact for the release range
-        run: |
-          previous=""
-          if [ -n "$(git tag -l 'v*' --merged "${GITHUB_REF_NAME}^")" ]; then
-            previous="$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^")"
-          fi
-          if [ -n "$previous" ]; then
-            python3 scripts/check_docs_impact.py --release-tag "$GITHUB_REF_NAME" --base "$previous"
-          else
-            python3 scripts/check_docs_impact.py --release-tag "$GITHUB_REF_NAME"
-          fi
-
-      - name: Check documentation links and commands
-        run: python3 scripts/check_docs_links.py
 
       - name: Extract release notes from the changelog
         run: |
           version="${GITHUB_REF_NAME#v}"
+          if ! grep -qE "^## \[${version//./[.]}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no dated section for $version"
+            exit 1
+          fi
           awk -v v="$version" '
             index($0, "## [" v "]") == 1 { found = 1; next }
             found && (/^## \[/ || /^\[[^]]+\]: /) { exit }

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Kept through v7: v6 setups call this launcher, and it now only removes the hooks v6 installed.
 set -euo pipefail
 
 script_path="${BASH_SOURCE[0]}"

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Versions follow semanti
 
 ## [Unreleased]
 
+## [7.0.0] - 2026-12-24
+
+- Breaking: native Windows support and the maintenance scripts `scripts/check_docs_impact.py`, `check_docs_links.py`, `check_harness_docs.py`, `check_harness_contract.py`, and `scan_prompt_sources.py` are removed. On Windows, delete the `agents-update` scheduled task, then clone and deploy inside WSL; to stay on native Windows, check out `v6.0.1`. Drop the removed scripts from saved commands: `scripts/lint_prompts.py` now finds hidden Unicode and network-to-shell commands, and lychee checks anchors (#254).
+- Breaking: the shared prompt core and harness notes are rewritten and about half the size. Subagents are used for independent work instead of by default, and duplicate rules and outdated harness notes are gone. The rendered Antigravity file now has a 24,000-byte budget, so a render with large overlays fails instead of being cut by the tool. Before upgrading, run `scripts/sync-ai-prompts --target <list> --dry-run` and trim `prompts/local.md` and `prompts/private.md` rules the core already states; deploy backs up the old files in `.backups/`. To roll back, check out `v6.0.1` and deploy again (#255).
+- Breaking: the per-turn invariants hooks for Claude Code and Antigravity are retired, and the `planner` and `verifier` roles are removed; plan and run checks in the main thread. The invariants block is shorter and stays in every role. `scripts/render-invariants` no longer renders or installs anything: it removes the v6 hooks and stays through v7 for v6 updaters (#256).
+  - Backup: copy the settings and role files of your harnesses, such as `~/.claude/settings.json`, `~/.claude/hooks/`, `~/.gemini/config/hooks.json`, and `~/.claude/agents/`. The deploy also saves every file it changes or removes in `.backups/`.
+  - Upgrade: run `scripts/update`, which deletes the old generated roles, the hook scripts, and their settings entries. Hand-written roles and other hooks stay, and a hook script that another settings entry still calls is kept with a warning. `agents.planner` and `agents.verifier` overrides in `prompts/models.local.json` are ignored with a warning; remove them when you no longer need to roll back. If you no longer deploy to Antigravity, also run `scripts/render-invariants --harness antigravity --deploy`.
+  - Rollback: check out `v6.0.1` and run `scripts/update --no-pull`; it reinstalls the hooks and all six roles.
+- Codex `apex` moves to `gpt-6.3-astra`, and Command Code `mid` and `flagship` to `claude-sonnet-5-6` and `claude-opus-5-6`; the Claude prompt says which aliases differ by provider. Redeploy the prompts and the Codex and Command Code roles to pick them up (#250).
+- The `consolidate-agents-md` skill checksums every listed memory file, clears only checksummed files, stops on any error, and keeps backups under `${XDG_STATE_HOME:-$HOME/.local/state}/consolidate-agents-md`; reinstall the skill to pick it up (#252).
+- The release workflow waits up to 40 minutes for the tagged commit's CI and Security runs instead of failing when one is not registered or finished yet (#253).
+
 ## [6.0.1] - 2026-11-18
 
 - Codex `flagship` moves to `gpt-6.2-sol` and `apex` to `gpt-6.2-astra`; redeploy the Codex roles to pick them up (#242).

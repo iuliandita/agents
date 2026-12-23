@@ -1,10 +1,3 @@
 ## Antigravity Notes
-- Global rules: `~/.gemini/GEMINI.md`, shared by the desktop app, IDE extensions, and the `agy` CLI. Override the global path with `ANTIGRAVITY_AGENTS_PATH`.
-- Workspace rules live in `.agents/rules/` (`.agent/rules/` still accepted) with a 12,000-character cap per file and Manual/Always On/Model Decision/Glob activation. Workspace context also parses `AGENTS.md`; global `GEMINI.md` takes precedence when both exist.
-- Non-interactive: `agy -p` with `--output-format text|json|stream-json`, `--effort`, and `--continue`.
-- Rendered roles specify model tiers without an effort setting; confirm the model and the `--effort` vocabulary against `agy --help` before scripting.
-- Skills live in `.agents/skills/` (workspace) and a per-surface global directory; plugins bundle skills, subagents, rules, MCP, and `hooks.json`.
-- Subagents live in `.agents/agents/<name>.md` (workspace) and `~/.gemini/config/agents/` (global); invoke them from the running agent.
-- Permissions and sandbox are per-surface; check the current permission mode before assuming a write is gated.
-- Hooks: `hooks.json` in `.agents/` or `~/.gemini/config/` with `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, and `Stop`; `PreInvocation` can inject an `ephemeralMessage`, which is the invariants channel for this harness.
-- Verify roles in the agent list and the resolved model in the session.
+- Global and workspace rules add up; no file wins. A rule file over 24,000 bytes is cut.
+- A `.agents/rules/*.md` file without a valid `trigger` is silently dropped, and a misspelled tool name in a custom agent can hang it.
