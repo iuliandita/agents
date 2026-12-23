@@ -15,8 +15,8 @@ Include the affected file or script, a reproduction, and the impact.
 
 ## Scope
 
-This repository ships prompt fragments, prompt-rendering scripts, a subagent renderer, the invariants
-hook and Hermes config installers, the updater, and the consolidation skill with its installer. Relevant
+This repository ships prompt fragments, prompt-rendering scripts, a subagent renderer, the Hermes
+config installer, the removal of retired hooks, the updater, and the consolidation skill with its installer. Relevant
 issues include:
 
 - a prompt or rendered output that can be used to exfiltrate secrets

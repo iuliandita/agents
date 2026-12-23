@@ -65,14 +65,14 @@ install, so run the coding agent in WSL too.
 
 ## Components
 
-Each component deploys separately. `scripts/update` runs the prompt, Hermes, subagent, and invariants-hook deploys in order for the harnesses in `prompts/deploy-targets.txt`; the consolidation skill and project files stay manual:
+Each component deploys separately. `scripts/update` runs the prompt, Hermes, and subagent deploys in order for the harnesses in `prompts/deploy-targets.txt`; the consolidation skill and project files stay manual:
 
 | Component | Command | Details |
 |---|---|---|
 | Everything for saved targets | `scripts/update` | [Agent-driven setup](#agent-driven-setup) |
 | Global prompts | `scripts/sync-ai-prompts` | [Render and deploy](#render) |
 | Subagent definitions | `scripts/render-agents` | [Agent targets](#agent-targets) |
-| Invariants hook | `scripts/render-invariants` | [Hook setup](README.md#invariants-reinforcement) |
+| Removal of the v6 per-turn hook | `scripts/render-invariants` | [Invariants](README.md#invariants-reinforcement) |
 | Consolidation skill | `python scripts/install_workflow.py` | [Workflow installation](#context-consolidation-workflow) |
 | Shared/local project files | Manual opt-in | [Project instructions](#project-instructions-shared-or-private) |
 
@@ -99,7 +99,7 @@ result, and stop on any failure. Steps marked **ask** need the user's answer; do
    Hermes is different: its global rules merge into `agent.coding_instructions` in `$HERMES_HOME/config.yaml`
    (default `~/.hermes/config.yaml`),
    shown by `scripts/render-hermes --dry-run`; ignore the `HERMES.md`
-   project-file line in `--list-targets`. Every other target is one rules file plus six subagent files.
+   project-file line in `--list-targets`. Every other target is one rules file plus four subagent files.
 5. **Optional overlays** (see [Local and private overlays](README.md#local-and-private-overlays)): copy
    `prompts/local.example.md` to `prompts/local.md` for preferences that are safe with any model provider.
    **ask** before creating `prompts/private.md` or `prompts/private-harnesses.txt`: which harnesses may
@@ -274,13 +274,13 @@ precedence over environment defaults where supported.
 | `ANTIGRAVITY_AGENTS_PATH`, `OMP_AGENTS_PATH`, `HERMES_AGENTS_PATH`, `GENERIC_AGENTS_PATH` | Override the named harness's rules file; Hermes here means project rules. |
 | `CLAUDE_AGENTS_DIR`, `CODEX_AGENTS_DIR`, `OPENCODE_AGENTS_DIR` | Override the named harness's role directory. |
 | `COMMANDCODE_AGENTS_DIR`, `ANTIGRAVITY_AGENTS_DIR`, `OMP_AGENTS_DIR` | Override the named harness's role directory. |
-| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` | Relocate both default rules and role paths; Claude's hook and settings defaults also follow its config home. |
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` | Relocate both default rules and role paths; the lookup for Claude's retired hook also follows its config home. |
 | `PI_CONFIG_DIR` | Oh My Pi config root relative to the home directory, default `.omp`. |
 | `OMP_PROFILE`, `PI_PROFILE` | Select the Oh My Pi profile; `OMP_PROFILE` takes precedence, including an empty value. |
 | `PI_CODING_AGENT_DIR` | Relocate Oh My Pi rules when no named profile takes precedence; task-agent discovery follows the profile or home. |
 | `HERMES_HOME` | Hermes home; global config defaults to `config.yaml` inside it. |
 | `HERMES_CONFIG_PATH` | Explicit Hermes global config file; takes precedence over `HERMES_HOME`. |
-| `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH` | Override the invariants hook directory and Claude settings file. |
+| `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH` | Where a deploy looks for the retired v6 hook and the Claude settings file that runs it. |
 | `HOME`, `USERPROFILE` | Platform home resolution and expansion of `~`. |
 | `PATH` | Executable discovery for launchers and updater detection. |
 | `GIT_SSH_COMMAND` | SSH command for updater pulls; default `ssh -o BatchMode=yes`. |
@@ -320,16 +320,16 @@ Oh My Pi reads task agents from `~/.omp/agent/agents`, or `~/.omp/profiles/<name
 `OMP_PROFILE` (or `PI_PROFILE`) names a profile, even when `PI_CODING_AGENT_DIR` moves its rules file. The
 renderers follow the same profile resolution; `OMP_AGENTS_DIR` overrides it.
 
-Hermes has no per-role prompt file, so its six roles are a manual paste; delegation is configured under
+Hermes has no per-role prompt file, so its four roles are a manual paste; delegation is configured under
 `delegation:` in `~/.hermes/config.yaml`.
 
-After a real deploy, `scripts/render-agents --verify` confirms all six role files exist in each harness's agent directory.
+After a real deploy, `scripts/render-agents --verify` confirms all four role files exist in each harness's agent directory.
 
 `shell-ro` becomes shell access only on Codex, where `sandbox_mode = "read-only"` enforces the boundary. Claude Code, OpenCode, Command Code, Antigravity, and Oh My Pi omit shell access for those agents and keep their native read and search tools.
 
 Existing `shell_ro_wrappers` settings are accepted for compatibility but no longer grant shell access. Redeploying the agents removes their references to the old `agents-shell-ro-guard.py` hook; the previously deployed hook file is left in place and is unused by the updated agents.
 
-Model tiers and effort maps come from the tracked `prompts/models.json`; `prompts/models.local.json` overrides them. Copy `prompts/models.local.example.json` to start. A harness with no tier map fails unless `--allow-inherit` is passed.
+Model tiers and effort maps come from the tracked `prompts/models.json`; `prompts/models.local.json` overrides them. Copy `prompts/models.local.example.json` to start. An override for an unknown role fails the render; leftover `planner` and `verifier` entries are ignored with a warning. A harness with no tier map fails unless `--allow-inherit` is passed.
 
 A tier value is a model string, `null` (inherit the session model), or an object `{"model": "<id or null>", "effort": "<level>"}`. The object form is for single-model setups: point every tier at the same model and let the tier set the depth. Effort resolves in this order: `agents.<name>.effort` in the override file, then the tier's `effort`, then the role's own `effort`; `effort_map` then translates the level into the harness's vocabulary. Levels omitted from `effort_map` keep their original names, so identity entries are unnecessary. A tier in `models.local.json` replaces the whole default entry, so a plain string there drops a default tier effort. A missing `apex` falls back to `flagship`, effort included; an explicit `"apex": null` inherits instead. Tier objects and the `max` level need this version or later; older checkouts reject them.
 
@@ -480,10 +480,9 @@ Mode flags are mutually exclusive: choose one of `--check`, `--deploy`, `--statu
 | `scripts/render-agents` | `list-targets` | `targets` | `name`, `display`, `path`, `env_var` |
 | | `check` | `checked` | `harness`, `agents` |
 | | `verify` | `harnesses` | `harness`, `path`, `roles`, `missing` |
-| | `deploy` (adds `dry_run`) | `actions` | `harness`, `action` (`updated`, `unchanged`, `would-create`, `would-replace`, `would-replace-unmanaged`, `would-remove-stale`, `removed-stale`), `path` |
+| | `deploy` (adds `dry_run`) | `actions` | `harness`, `action` (`updated`, `unchanged`, `would-create`, `would-replace`, `would-replace-unmanaged`, `would-remove-stale`, `removed-stale`, and the `render-invariants` hook actions below), `path` |
 | | `render` | `rendered` | `harness`, `path`, `agents` |
-| `scripts/render-invariants` | `deploy` (adds `dry_run`) | `actions` | `target` (`hook`, `settings`, `antigravity_hook`, `antigravity_settings`), `action` (`installed`, `merged`, `unchanged`, `would-install`, `would-merge`), `path` |
-| | `render` | `rendered` | `artifact`, `path` |
+| `scripts/render-invariants` | `deploy` (adds `dry_run`) | `actions` | `harness`, `action` (`removed-hook`, `removed-hook-entry`, `would-remove-hook`, `would-remove-hook-entry`), `path` |
 | `scripts/render-hermes` | `deploy` (adds `dry_run`) | `actions` | `harness`, `action` (`updated`, `unchanged`, `would-update`, `would-replace-unmanaged`), `path` |
 | | `render` | `rendered` | `harness`, `path` |
 | `scripts/update` | `detect` | `harnesses` | `harness`, `evidence` |
@@ -512,10 +511,10 @@ on `sync-ai-prompts` retains KEEP backups per source, including recognized files
 bundles, and removes empty bundles; unrelated names and older workflow files without source
 identifiers are kept for manual recovery.
 
-Prompt, role, and hook deploys refuse existing files without their own generated header.
+Prompt and role deploys refuse existing files without their own generated header.
 To upgrade an unmanaged target, back up and review it, then pass `--adopt` to
-`sync-ai-prompts`, `render-agents`, or `render-invariants` for that deployment. Existing generated
-headers remain compatible. Shared settings and Hermes YAML retain their entry-level merge checks.
+`sync-ai-prompts` or `render-agents` for that deployment. Existing generated
+headers remain compatible. Hermes YAML retains its entry-level merge checks.
 Environment-selected prompt or Hermes config targets inside Git worktrees receive neither
 `local.md` nor `private.md`; the installer prints a `note:`. Default global paths keep overlays
 even when the home directory belongs to a dotfiles worktree. After upgrading, preview the target
@@ -527,9 +526,7 @@ the Hermes global YAML merge;
 `scripts/render-agents --verify` checks only that role files exist, not their content,
 discovery or model compatibility.
 
-There is no whole-suite uninstall command. To stop managing a hook, remove only its generated
-invariants entry from the relevant settings event and its corresponding hook file after keeping
-a backup; leave other hooks and settings intact. Hermes recovery must preserve unrelated YAML
+There is no whole-suite uninstall command. Hermes recovery must preserve unrelated YAML
 keys when restoring `agent.coding_instructions`. Do not replace an entire settings file with an
 old backup if other settings changed since that deployment. Restoring a backup does not undo
 unrelated harness or model changes. See [contributing](CONTRIBUTING.md) for checks.
