@@ -115,6 +115,7 @@ def test_release_notes_extract_from_the_real_changelog(tmp_path):
     ("success", "cancelled", 1),
     ("in_progress", "failure", 1),
     ("missing success", "success", 0),
+    ("api-error success", "success", 0),
     ("success", "queued in_progress success", 0),
     ("success", "missing", 1),
     ("in_progress", "success", 1),
@@ -142,6 +143,7 @@ set -- $states
 while [ "$polls" -gt 1 ] && [ "$#" -gt 1 ]; do shift; polls=$((polls - 1)); done
 case "$1" in
   missing) runs='' ;;
+  api-error) exit 1 ;;
   queued|in_progress) runs='{"status":"'$1'","conclusion":null}' ;;
   *) runs='{"status":"completed","conclusion":"'$1'"}' ;;
 esac

@@ -51,8 +51,8 @@
       "docs": [
         "CHANGELOG.md"
       ],
-      "fingerprint": "c0bf4ef4774c57bea8fa3e37cf27c2c6674baab75598b68822629556fd466c3e",
-      "note": "Changelog states the stricter checksum and clear gates and the new backup directory; every memory path must also be in the archived manifest."
+      "fingerprint": "ef33b88f0ed0e3c47b23a32974fe45a03160e7bdf4bd297117164dc2c7d71d2d",
+      "note": "Changelog states the stricter checksum and clear gates and the new backup directory; the backup now also fails when a memory file changes while it is archived."
     }
   },
   "schema": 1
