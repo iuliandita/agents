@@ -199,8 +199,9 @@ use Haiku there.
 ## Claude Opus 5.6, Sonnet 5.6, and GPT-6.3 Astra (2026-12-23)
 
 `claude-opus-5-6` and `claude-sonnet-5-6` were released 2026-12-21, at $4 / $20 and $2 / $10 per MTok.
-Claude Code needs 2.1.354 or later for them, and resolves `opus` and `sonnet` to 5.6 on every provider
-it lists; regions and organization limits can hold an alias back. See
+Claude Code needs 2.1.354 or later for them, and its provider table resolves `opus` and `sonnet` to 5.6
+by default on the Anthropic API and the listed cloud providers. A Claude apps gateway sets its own
+aliases, and Bedrock Mantle, fast mode, regions, and organization limits can select another version. See
 [Claude Code model configuration](https://code.claude.com/docs/en/model-config). The tracked Claude
 tiers stay portable aliases, and Command Code's `mid` and `flagship` pin the 5.6 IDs. Both models accept
 `low` through `max` with `medium` as the API default.

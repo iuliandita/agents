@@ -53,8 +53,8 @@
         "README.md",
         "docs/harness-contract.md"
       ],
-      "fingerprint": "00f24b4bad792b1db90ff9ac14719e1c2ca01be9ae14b883062e086215c38ecb",
-      "note": "Say which Claude aliases resolve to 5.6 and 5.5 by provider, and what 5.6 changes for API integrations."
+      "fingerprint": "1e9b3c87152d3f07e96e1a5727a2242d406dd7673c3262f97545ca3931b795f0",
+      "note": "Say which Claude aliases resolve to 5.6 and 5.5 by default, what can change them, and what 5.6 changes for API integrations."
     },
     "workflow-templates": {
       "breaking": "none",

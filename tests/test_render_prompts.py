@@ -347,7 +347,7 @@ PRESENT_PINS = {
         "check the resolved model and provider",
         "aliases may be overridden",
         "`haiku` selects 5.5 only on the Anthropic API",
-        "other providers resolve 4.5",
+        "other providers usually resolve 4.5",
         "`xhigh` and `max` earn their cost only on measured quality gains",
         '"attribution": false',
         "safeguard false positives",
