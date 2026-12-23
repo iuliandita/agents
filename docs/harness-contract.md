@@ -62,7 +62,8 @@ separate from a native Windows install.
 
 - `CLAUDE.md` files add up from global to project, with `CLAUDE.local.md` beside them. A project `AGENTS.md`
   loads only when no `CLAUDE.md` or `CLAUDE.local.md` sits in the working directory or above it.
-- The tiers use the aliases `haiku`, `sonnet`, `opus`, and `fable`. Provider, gateway, region, or organization
+- The tiers use the aliases `haiku`, `sonnet`, `opus`, and `fable`. The 5.6 models need Claude Code 2.1.354 or
+  later. Provider, gateway, region, or organization
   settings can change what an alias means. Some providers serve Haiku 4.5 as `haiku`, which has no effort
   control. See [model configuration](https://code.claude.com/docs/en/model-config).
 
@@ -73,6 +74,7 @@ separate from a native Windows install.
   silently. The rendered file is held to 32 KiB; raise the cap to 40 KiB to leave room for project files.
 - A role applies only when `spawn_agent` gets its `agent_type`. Pass `fork_turns="none"` too, because a
   full-history fork keeps the parent's model and effort. The `explorer` role shadows a built-in one.
+- The default `mid` model, GPT-6.1 Terra, needs Codex CLI 0.159.0 or later.
 
 ### OpenCode
 

@@ -98,7 +98,7 @@ scripts/sync-ai-prompts --target claude,codex --status
 scripts/render-agents --target claude,codex --verify
 ```
 
-`--status` exits 1 when a deployed rules file differs from a fresh render. `--verify` checks only that the role files exist. Maintainer checks are in [CONTRIBUTING.md](CONTRIBUTING.md#checks-and-documentation).
+`--status` exits 1 when a deployed rules file differs from a fresh render; it does not cover the Hermes merge. `--verify` checks only that the role files exist. Maintainer checks are in [CONTRIBUTING.md](CONTRIBUTING.md#checks-and-documentation).
 
 ## How the stack fits together
 
