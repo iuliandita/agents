@@ -593,6 +593,11 @@ def test_resolve_applies_tracked_agent_overrides_under_local_ones():
     assert (local.model, local.effort) == ("gpt-6.2-sol", "high")
 
 
+def test_check_override_agents_ignores_retired_roles_with_a_warning(capsys):
+    ra.check_override_agents({"claude": {"agents": {"verifier": {"tier": "mid"}}}}, ra.load_agents(REPO))
+    assert "claude.agents.verifier' is ignored" in capsys.readouterr().err
+
+
 def test_check_override_agents_names_the_source_file():
     specs = ra.load_agents(REPO)
     with pytest.raises(SystemExit, match=r"prompts/models\.json: 'claude\.agents\.nope'"):

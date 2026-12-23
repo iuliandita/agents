@@ -226,7 +226,7 @@ are left alone. Hermes has no role files; delegation is configured under `delega
   drops a default effort.
 - Effort is `low`, `medium`, `high`, `xhigh`, or `max`. `agents.<name>.effort` wins, then the tier's effort,
   then the role's own. `effort_map` then translates the level into the harness's name for it.
-- `agents.<name>.tier` moves one role to another tier. A role that does not exist fails the render.
+- `agents.<name>.tier` moves one role to another tier. An unknown role fails the render.
 - `variants` lists the effort names an OpenCode model declares. Add an entry when you point a tier at another
   model; a mapped name that is not listed fails the render.
 - A missing `apex` falls back to `flagship`. A harness with no models at all fails unless you pass
@@ -266,7 +266,8 @@ support, and it rewrites the shared rules. The full list is in [CHANGELOG.md](CH
 
 1. Back up your harness settings and role files, such as `~/.claude/settings.json`, `~/.claude/hooks/`,
    `~/.claude/agents/`, and `~/.gemini/config/hooks.json`, and your files in `prompts/`.
-2. Remove `agents.planner` and `agents.verifier` from `prompts/models.local.json`, or the render fails.
+2. `agents.planner` and `agents.verifier` in `prompts/models.local.json` are now ignored with a warning. Remove
+   them once you no longer need to go back.
 3. Trim overlay rules that the shared core now states. This matters most for Antigravity and its size limit.
 4. Run `scripts/update`. It deletes the old generated roles, the hook scripts, and their settings entries,
    each after a backup. Hand-written roles and other hooks stay.
@@ -274,7 +275,7 @@ support, and it rewrites the shared rules. The full list is in [CHANGELOG.md](CH
    `scripts/render-invariants --harness antigravity --deploy`. Without `--deploy` it only previews.
 
 To go back, pause the schedule, because `scripts/update` does not pull on a detached HEAD. Then check out
-`v6.0.1`, restore your `prompts/models.local.json`, and run `scripts/update --no-pull`. It reinstalls the
+`v6.0.1` and run `scripts/update --no-pull`. It reinstalls the
 hooks and all six roles.
 
 ## Project instructions: shared or private
