@@ -262,7 +262,9 @@ HARNESSES: tuple[Harness, ...] = (
         "{home}/.gemini/GEMINI.md",
         "ANTIGRAVITY_AGENTS_PATH",
         source_url="https://antigravity.google/docs/rules-workflows/",
-        verified_on="2026-09-17",
+        verified_on="2026-12-23",
+        # Antigravity cuts a rule file at 24,000 bytes.
+        max_bytes=24000,
     ),
     Harness(
         "omp",
@@ -779,7 +781,7 @@ def check_render_shape(repo_root: Path, selected: list[str] | None = None) -> in
             raise SystemExit(f"error: {harness.name}: core is empty after optional blocks")
     with TemporaryDirectory() as temp_dir:
         out_dir = Path(temp_dir).resolve()
-        written = render_all(repo_root, out_dir, selected=selected, stamp="check")
+        written = render_all(repo_root, out_dir, selected=selected)
         for harness, path in written.items():
             text = path.read_text(encoding="utf-8")
             if not prompt_owned(text):

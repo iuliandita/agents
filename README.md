@@ -214,11 +214,9 @@ Specialized subagents beat general-purpose ones for two reasons: a clean context
 | reviewer | flagship | high | read, search, shell-ro | one severity-tagged line per finding |
 | planner | flagship | high | read, search, web | numbered `action -> verify: command` steps |
 
-The core prompt delegates bounded work by default. The main model coordinates scope, priorities, decisions, integration, and the final answer; workers handle research, investigation, implementation, checks, and review. Related small tasks are batched, independent work runs in parallel, and trivial actions stay inline when dispatch would cost more than doing them. Each worker gets explicit ownership and concise context, and the main model checks its evidence.
+The core prompt uses subagents for independent parallel work and for reads whose output the main thread does not need in full; small or tightly coupled work stays inline. Each worker gets a self-contained brief with owned files and check commands, and the main thread keeps decisions, integration, and the final answer.
 
-Model and reasoning effort are chosen separately for each task, using the cheapest capable model and escalating when difficulty or observed failures warrant it. Total cost includes context, retries, delegation overhead, and verification. Role defaults remain starting points, subject to the harness's supported controls and explicit user overrides.
-
-When a configured Jev/TypeSafe API key and a relevant installed skill such as `typesafe-ai` or `jevify` are available, the prompt calls for proactive Jev use for suitable bounded decisions. These include routing, triage, ranking, and context selection, when it improves cost or speed at the required quality. Credentials stay private, exact rules remain deterministic, and uncertain results or service failures fall back to the main model or a worker. Missing access does not block the task.
+The prompt asks for the cheapest model that can do a task, at that model's default effort, and raises either after an observed failure. Role defaults are starting points; an explicit model from the user wins.
 
 Tiers map to models per harness:
 
@@ -262,7 +260,7 @@ Seven harnesses are supported, each with a rules path verified against upstream 
 
 `docs/surfaces.md` explains which CLI, IDE, and desktop surfaces read these files. The supported tools' coding surfaces share the deployed file. That includes Claude Desktop's Code tab, the Codex integration in the ChatGPT desktop app, OpenCode desktop, Antigravity's desktop, IDE, and CLI, and the Hermes desktop app. The account-synced chat surfaces do not.
 
-Codex reads the global `AGENTS.md` and the project's `AGENTS.md` files under one combined cap, `project_doc_max_bytes`, which defaults to 32 KiB. The rendered Codex file is held to 32 KiB, so with the default cap it leaves no room for project instructions and Codex truncates them silently. Set `project_doc_max_bytes = 40960` in `~/.codex/config.toml` after deploying.
+Codex reads the global `AGENTS.md` and the project's `AGENTS.md` files under one combined cap, `project_doc_max_bytes`, which defaults to 32 KiB. The rendered Codex file is held to 32 KiB, so with the default cap it leaves no room for project instructions and Codex truncates them silently. Set `project_doc_max_bytes = 40960` in `~/.codex/config.toml` after deploying. The rendered Antigravity file is held to 24,000 bytes, where that tool cuts a rule file.
 
 List targets, support levels, and resolved paths:
 

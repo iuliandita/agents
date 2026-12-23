@@ -294,6 +294,7 @@ Harnesses marked `manual` have no default path and need `HERMES_AGENTS_PATH` or 
 Codex reads the global `AGENTS.md` and project `AGENTS.md` files under one combined cap
 (`project_doc_max_bytes`, 32 KiB by default). The rendered file is held to 32 KiB, so set
 `project_doc_max_bytes = 40960` in `~/.codex/config.toml` or project instructions get truncated.
+The Antigravity file is held to 24,000 bytes, where Antigravity cuts a rule file.
 
 ## Agent Targets
 
