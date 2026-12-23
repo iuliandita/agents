@@ -195,9 +195,6 @@ def render_preview(repo_root: Path, out_dir: Path) -> Path:
     return destination
 
 
-_inside_work_tree = render_prompts._inside_work_tree
-
-
 def deploy(
     repo_root: Path, config_path: Path, backup_dir: Path, dry_run: bool, *, env_override: bool = False
 ) -> int:
@@ -205,7 +202,7 @@ def deploy(
     render_prompts.require_unlinked_path(backup_dir)
     if config_path.exists() and not config_path.is_file():
         raise SystemExit(f"error: {config_path} is not a regular file; refusing to write")
-    withheld = env_override and _inside_work_tree(config_path)
+    withheld = env_override and render_prompts._inside_work_tree(config_path)
     if withheld:
         print(
             "note: prompts/local.md and prompts/private.md withheld from hermes; "
@@ -230,7 +227,6 @@ def deploy(
             json_record(harness="hermes", action="would-update", path=str(config_path))
         return 0
     backup_existing(config_path, backup_dir)
-    config_path.parent.mkdir(parents=True, exist_ok=True)
     render_prompts.atomic_write(config_path, merged)
     render_prompts.record_deployed(repo_root, "hermes-config", config_path, merged)
     print(f"updated hermes: {config_path}")

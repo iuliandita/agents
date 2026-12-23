@@ -61,6 +61,16 @@ def test_overwrite_preserves_private_backups(repo, tmp_path, capsys):
     assert "private skill" not in capsys.readouterr().out
 
 
+def test_installed_files_are_owner_only(repo, tmp_path):
+    skills = tmp_path / "skills"
+    legacy = tmp_path / "command.md"
+    legacy.write_text("old command")
+    legacy.chmod(0o644)
+    assert install_workflow.main(["--skills-dir", str(skills), "--legacy-command", str(legacy), "--deploy"]) == 0
+    for target in (destination(skills), legacy):
+        assert target.stat().st_mode & 0o777 == 0o600
+
+
 @pytest.mark.parametrize("collision", ["ancestor_link", "file_link", "directory", "ancestor_file", "legacy_directory"])
 def test_late_invalid_target_prevents_all_writes(repo, tmp_path, collision):
     first = tmp_path / "first"

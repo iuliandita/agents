@@ -252,7 +252,7 @@ def test_work_tree_detection_resolves_parent_symlinks(tmp_path):
     (repo / ".git").mkdir()
     alias = tmp_path / "alias"
     alias.symlink_to(repo, target_is_directory=True)
-    assert rh._inside_work_tree(alias / "new" / "config.yaml")
+    assert rh.render_prompts._inside_work_tree(alias / "new" / "config.yaml")
 
 
 @pytest.mark.usefixtures("checkout_overlays")

@@ -57,7 +57,7 @@ WINDOWS_POSIX_TESTS = {
         "test_deploy_merges_into_existing_settings_without_clobber",
         "test_channel_refresh_preserves_settings_and_backs_up_files",
     },
-    "test_install_workflow.py": {"test_overwrite_preserves_private_backups"},
+    "test_install_workflow.py": {"test_overwrite_preserves_private_backups", "test_installed_files_are_owner_only"},
     "test_ci_config.py": {
         "test_release_notes_come_from_the_tagged_changelog_section",
         "test_release_notes_step_fails_without_a_section_for_the_tag",

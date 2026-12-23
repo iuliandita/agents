@@ -321,7 +321,6 @@ def deploy(
             json_record(target=settings_target, action="unchanged", path=str(settings_path))
         return
 
-    hooks_dir.mkdir(parents=True, exist_ok=True)
     if hook_unchanged:
         print(f"hook unchanged: {hook_dest}")
         json_record(target=hook_target, action="unchanged", path=str(hook_dest))
@@ -336,7 +335,6 @@ def deploy(
         print(f"settings already reference the hook: {settings_path}")
         json_record(target=settings_target, action="unchanged", path=str(settings_path))
         return
-    settings_path.parent.mkdir(parents=True, exist_ok=True)
     backup_existing(settings_path, backup_dir)
     atomic_write(settings_path, settings_text)
     record_deployed(repo_root, f"settings:{harness}", settings_path, settings_text)
