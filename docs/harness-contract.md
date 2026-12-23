@@ -61,8 +61,8 @@ pattern (`medium`), or it is not vendored (`n/a`).
 
 ### Antigravity
 - One rules file for all surfaces: `~/.gemini/GEMINI.md`. Workspace rules in `.agents/rules/`
-  (`.agent/rules/` still accepted), activation modes Manual/Always On/Model Decision/Glob, 12,000-char
-  cap per file. Workspace context also parses `AGENTS.md`.
+  (`.agent/rules/` still accepted), activation modes Manual/Always On/Model Decision/Glob. A rule
+  file over 24,000 bytes is cut, so the rendered file is held to that size. Workspace context also parses `AGENTS.md`.
 - Per-surface app data: `~/.gemini/antigravity/` (desktop), `~/.gemini/antigravity-ide/` (IDE),
   `~/.gemini/antigravity-cli/` (CLI, with `settings.json`, `skills/`, `plugins/`). Global MCP
   `~/.gemini/config/mcp_config.json`. Hooks `hooks.json` in `.agents/` or `~/.gemini/config/`
