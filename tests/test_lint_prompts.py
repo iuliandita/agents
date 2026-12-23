@@ -271,18 +271,13 @@ def test_user_patterns_exclude_builtin_defaults(tmp_path, monkeypatch):
 @pytest.mark.parametrize("marker,text", [
     ("lab.example.net", "LAB.EXAMPLE.NET"),
     ("Lab.Example.Net", "lab.example.net"),
+    ("Stra\u00dfe", "STRASSE"),
 ])
 def test_private_markers_ignore_case_in_sources_and_tracked_files(tmp_path, marker, text):
     repo = git_repo_with(tmp_path, {"README.md": text + "\n"})
 
     assert linter.lint_file(repo / "README.md", private_patterns=(marker,)) == 1
     assert linter.lint_tracked_markers(repo, (marker,)) == 1
-
-
-def test_tracked_markers_use_unicode_casefold(tmp_path):
-    repo = git_repo_with(tmp_path, {"README.md": "STRASSE\n"})
-
-    assert linter.lint_tracked_markers(repo, ("Stra\u00dfe",)) == 1
 
 
 @pytest.fixture

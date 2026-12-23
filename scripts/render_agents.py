@@ -209,7 +209,7 @@ def load_agents(repo_root: Path) -> list[AgentSpec]:
 
 
 MODELS_PATH = ("prompts", "models.json")
-MODELS_LOCAL_PATH = ("prompts", "models.local.json")
+MODELS_LOCAL_PATH = "models.local.json"
 OVERRIDE_KEYS = frozenset({"tiers", "agents", "effort_key", "effort_map", "shell_ro_wrappers", "variants"})
 AGENT_OVERRIDE_KEYS = frozenset({"tier", "effort"})
 # A tier maps to a model string, null (inherit), or {"model": ..., "effort": ...}. The object
@@ -325,7 +325,7 @@ def load_model_defaults(repo_root: Path) -> dict:
 
 
 def load_overrides(repo_root: Path) -> dict:
-    path = overlay_dir(repo_root) / MODELS_LOCAL_PATH[-1]
+    path = overlay_dir(repo_root) / MODELS_LOCAL_PATH
     return load_models_file(path)
 
 

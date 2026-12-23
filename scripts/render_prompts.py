@@ -991,7 +991,6 @@ def deploy(
                 action = "would-update"
             json_record(harness=harness.name, action=action, path=str(dest), bytes=layer_bytes)
             continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
         if read_bytes_or_none(dest) == rendered.encode("utf-8"):
             print(f"unchanged {harness.name}: {dest}")
             json_record(harness=harness.name, action="unchanged", path=str(dest), bytes=layer_bytes)

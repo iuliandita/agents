@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow semanti
 ## [Unreleased]
 
 - Codex `apex` moves to `gpt-6.3-astra`, and Command Code `mid` and `flagship` to `claude-sonnet-5-6` and `claude-opus-5-6`; the Claude prompt says which aliases differ by provider. Redeploy the prompts and the Codex and Command Code roles to pick them up (#250).
+- The `consolidate-agents-md` skill checksums every listed memory file, clears only checksummed files, stops on any error, and keeps backups under `${XDG_STATE_HOME:-$HOME/.local/state}/consolidate-agents-md`; reinstall the skill to pick it up (#252).
+- The release workflow waits up to 40 minutes for the tagged commit's CI and Security runs instead of failing when one is not registered or finished yet (#253).
 
 ## [6.0.1] - 2026-11-18
 

@@ -14,12 +14,11 @@ if sys.version_info < (3, 11):
     raise SystemExit(3)
 
 import argparse
-import os
 from pathlib import Path
 import tempfile
 
 from render_agents import parse_frontmatter
-from render_prompts import EXIT_CODES_HELP, JsonArgumentParser, backup_existing, json_record, record_deployed, require_unlinked_path, run_json, run_plain
+from render_prompts import EXIT_CODES_HELP, JsonArgumentParser, atomic_write, backup_existing, json_record, record_deployed, require_unlinked_path, run_json, run_plain
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILL_NAME = "consolidate-agents-md"
@@ -88,14 +87,7 @@ def run(args: argparse.Namespace) -> int:
             print(f"Backup: {target} -> {backup}")
             json_record(action="backup", path=str(target), backup=str(backup))
     for target in changed:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        fd, temporary = tempfile.mkstemp(prefix=".workflow-", dir=target.parent)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(content)
-            os.replace(temporary, target)
-        finally:
-            Path(temporary).unlink(missing_ok=True)
+        atomic_write(target, content.decode("utf-8"), mode=0o600)
         record_deployed(REPO_ROOT, f"workflow:{target}", target, content.decode("utf-8"))
         print(f"Installed: {target}")
         json_record(action="installed", path=str(target))

@@ -49,7 +49,7 @@ from render_prompts import (
 )
 
 TARGETS_ENV = "AGENTS_DEPLOY_TARGETS"
-TARGETS_FILE = ("prompts", "deploy-targets.txt")
+TARGETS_FILE = "deploy-targets.txt"
 UPDATE_BRANCHES_ENV = "AGENTS_UPDATE_BRANCHES"
 UPDATE_BRANCHES = {"main", "develop"}
 
@@ -96,7 +96,7 @@ def parse_names(raw: str) -> list[str]:
 
 def load_targets(repo_root: Path, cli: str | None, env: dict[str, str] | None = None) -> list[str]:
     values = os.environ if env is None else env
-    path = overlay_dir(repo_root, values) / TARGETS_FILE[-1]
+    path = overlay_dir(repo_root, values) / TARGETS_FILE
     if cli is not None:
         names, source = parse_names(cli), "--targets"
     elif values.get(TARGETS_ENV, "").strip():

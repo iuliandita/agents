@@ -74,18 +74,19 @@ Remote memory requires verified project filtering and a supported export/delete 
 otherwise leave it intact and report the missing capability.
 
 Before changing any instruction or memory file, create a recoverable backup outside
-the tracked tree with restricted access. Record original paths, symlink targets, and
-the exact files or remote record IDs in scope. Back up original bytes, including ignored
-files, and verify the backup is readable and complete. Do not rely on the transcript
-or git history as the only recovery copy. Never commit backups.
+the tracked tree with restricted access, in a directory that survives a reboot. Record
+original paths, symlink targets, and the exact files or remote record IDs in scope. Back up
+original bytes, including ignored files, and verify the backup is readable and complete. Do
+not rely on the transcript or git history as the only recovery copy. Never commit backups.
 
 For local files, use these commands without modification. On macOS, replace `sha256sum`
-with `shasum -a 256`; on Windows, apply the same manifest, archive, and checksum checks
-with PowerShell equivalents.
+with `shasum -a 256`; on Windows, apply the same manifest, archive, checksum, and
+clear-list checks with PowerShell equivalents.
 
 ```sh
 umask 077
-backup="$(mktemp -d)" && echo "$backup"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/consolidate-agents-md"
+mkdir -p "$state" && backup="$(mktemp -d "$state/$(date +%Y%m%d)-XXXXXX")" && echo "$backup"
 ```
 
 Shell variables may not survive between tool calls: start each later command with
@@ -93,12 +94,20 @@ Shell variables may not survive between tool calls: start each later command wit
 per line, to `"$backup/manifest"`, and the memory file paths alone to `"$backup/memory"`.
 
 ```sh
-tar -cf "$backup/originals.tar" -T "$backup/manifest"
-while IFS= read -r f; do sha256sum -- "$f"; done < "$backup/memory" > "$backup/sums"
-test "$(tar -tf "$backup/originals.tar" | wc -l)" -eq "$(wc -l < "$backup/manifest")"
+while IFS= read -r f || [ -n "$f" ]; do
+  sha256sum -- "$f" || exit 1
+done < "$backup/memory" > "$backup/sums" &&
+tar -cf "$backup/originals.tar" -T "$backup/manifest" &&
+tar -tf "$backup/originals.tar" > "$backup/listed" &&
+test "$(awk 'END {print NR}' "$backup/listed")" -eq "$(awk 'END {print NR}' "$backup/manifest")" &&
+awk 'FILENAME == ARGV[1] { ok[$0] = 1; next }
+  !($0 in ok) { print "not in the manifest: " $0; bad = 1 }
+  END { exit bad }' "$backup/manifest" "$backup/memory" &&
+test "$(awk 'END {print NR}' "$backup/sums")" -eq "$(awk 'END {print NR}' "$backup/memory")" &&
+sha256sum -c --status "$backup/sums"
 ```
 
-The `test` line must exit 0 before anything changes; otherwise fix the manifest and rerun.
+The last line proves no memory file changed while it was archived. The block must exit 0 before anything changes; otherwise fix the cause and rerun the whole block.
 
 Read every in-scope memory entry and show its original contents in the transcript,
 as requested by this workflow. Redact secret values such as tokens and passwords;
@@ -159,12 +168,17 @@ in `"$backup/clear"` and run exactly this. No globs, no recursive deletes:
 
 ```sh
 sha256sum -c --status "$backup/sums" &&
+sed 's/^[0-9a-f]*  //' "$backup/sums" > "$backup/checked" &&
+awk 'FILENAME == ARGV[1] { ok[$0] = 1; next }
+  !($0 in ok) { print "not checksummed: " $0; bad = 1 }
+  END { exit bad }' "$backup/checked" "$backup/clear" &&
 while IFS= read -r f || [ -n "$f" ]; do
   rm -- "$f" && [ ! -e "$f" ] && [ ! -L "$f" ] || { echo "stopped at: $f" >&2; exit 1; }
 done < "$backup/clear"
 ```
 
-A checksum failure means a store changed since the backup: return to step 2.
+A checksum failure means a store changed since the backup: return to step 2. A path reported
+as not checksummed has no verified backup: remove it from the clear list or return to step 2.
 Edit the memory index by hand to the canonical pointer; do not delete it.
 
 ### 5. Report
@@ -174,18 +188,8 @@ retained/merged/dropped/unresolved item counts, stores cleared or excluded, back
 and git status. Summarize private changes without repeating secret values. Do not commit,
 push, deploy, or modify infrastructure unless separately requested.
 
-## AI Self-Check
-
-- Project and memory ownership verified; no unrelated or prohibited stores accessed.
-- Originals backed up and verified before replacement or clearing; secrets redacted in output.
-- Durable facts, safety rules, and required checks preserved with shared/local separation.
-- Symlinks/imports and private ignore rules verified; no unexpected external targets changed.
-- Memory cleared only for verified consolidated entries; unresolved entries remain usable.
-- A no-change run makes no unnecessary edits and does not recurse into another consolidation.
-
 ## Rules
 
-- Never treat an end-of-work suggestion as permission to mutate instructions or memory.
-- Never clear memory before recoverable backup and successful consolidation verification.
-- Never weaken safety requirements, leak private content into tracked files, or alter git history.
+- Never alter git history.
 - Respect explicit user limits, including review-only and no-memory modes.
+- A no-change run makes no edits and does not recurse into another consolidation.
