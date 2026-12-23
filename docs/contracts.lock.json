@@ -51,8 +51,8 @@
       "docs": [
         "CHANGELOG.md"
       ],
-      "fingerprint": "468c20e9a1d3905d89c9f1b6f3363ae38075e4d49bdba86edf304a8072c3210f",
-      "note": "Changelog states the stricter checksum and clear gates and the new backup directory of the consolidation skill; README and INSTALL descriptions stay accurate."
+      "fingerprint": "c0bf4ef4774c57bea8fa3e37cf27c2c6674baab75598b68822629556fd466c3e",
+      "note": "Changelog states the stricter checksum and clear gates and the new backup directory; every memory path must also be in the archived manifest."
     }
   },
   "schema": 1

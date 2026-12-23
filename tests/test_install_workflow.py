@@ -135,7 +135,7 @@ def test_workflow_backups_cap_long_destination_names(repo, tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the documented blocks are POSIX shell")
-@pytest.mark.parametrize("case", ["unchanged", "changed-last", "not-checksummed"])
+@pytest.mark.parametrize("case", ["unchanged", "changed-last", "not-checksummed", "not-archived"])
 def test_consolidation_skill_shell_clears_only_verified_memory(tmp_path, case):
     skill = Path(__file__).resolve().parents[1] / "skills" / "consolidate-agents-md" / "SKILL.md"
     backup_block, verify_block, clear_block = re.findall(r"^```sh\n(.*?)^```$", skill.read_text(), re.M | re.S)
@@ -156,9 +156,12 @@ def test_consolidation_skill_shell_clears_only_verified_memory(tmp_path, case):
     for path in memory:
         path.write_text(path.name)
     listing = "\n".join(map(str, memory))  # no trailing newline
-    (backup / "manifest").write_text(listing)
+    (backup / "manifest").write_text(str(memory[0]) if case == "not-archived" else listing)
     (backup / "memory").write_text(listing)
     verified = shell(f"backup='{backup}'\n{verify_block}")
+    if case == "not-archived":
+        assert verified.returncode != 0
+        return
     assert verified.returncode == 0, verified.stderr
 
     if case == "changed-last":

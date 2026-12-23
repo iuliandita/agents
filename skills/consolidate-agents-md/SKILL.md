@@ -76,8 +76,8 @@ otherwise leave it intact and report the missing capability.
 Before changing any instruction or memory file, create a recoverable backup outside
 the tracked tree with restricted access, in a directory that survives a reboot. Record
 original paths, symlink targets, and the exact files or remote record IDs in scope. Back up
-original bytes, including ignored files, and verify the backup is readable and complete. Do not rely on the transcript
-or git history as the only recovery copy. Never commit backups.
+original bytes, including ignored files, and verify the backup is readable and complete. Do
+not rely on the transcript or git history as the only recovery copy. Never commit backups.
 
 For local files, use these commands without modification. On macOS, replace `sha256sum`
 with `shasum -a 256`; on Windows, apply the same manifest, archive, checksum, and
@@ -97,6 +97,9 @@ per line, to `"$backup/manifest"`, and the memory file paths alone to `"$backup/
 tar -cf "$backup/originals.tar" -T "$backup/manifest" &&
 tar -tf "$backup/originals.tar" > "$backup/listed" &&
 test "$(awk 'END {print NR}' "$backup/listed")" -eq "$(awk 'END {print NR}' "$backup/manifest")" &&
+awk 'FILENAME == ARGV[1] { ok[$0] = 1; next }
+  !($0 in ok) { print "not in the manifest: " $0; bad = 1 }
+  END { exit bad }' "$backup/manifest" "$backup/memory" &&
 while IFS= read -r f || [ -n "$f" ]; do
   sha256sum -- "$f" || exit 1
 done < "$backup/memory" > "$backup/sums" &&
