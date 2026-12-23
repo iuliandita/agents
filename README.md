@@ -2,183 +2,66 @@
 
 Portable instructions, subagent roles, and context-consolidation workflows for people who run several coding agents, with shared and private project context.
 
-It renders one rule set into the global rules file of each harness you use, and four subagent roles into each harness's native format. Deploys write to your home-directory harness paths with backups, so preview with `--dry-run` first. It does not generate persona, memory, credential, model-setting, MCP, plugin, or profile files.
+It renders one rule set into the global rules file of each harness you use, and four subagent roles into each harness's native format. The rules are opinionated and come from years of IT and DevOps work. Use the parts that fit.
 
 Status: stable since v4.0.0. `main` is the stable channel and `develop` the nightly.
 
 ## Install
 
-Set up with an agent: paste this into your coding agent.
+Paste this into your coding agent:
 
 > Set up https://github.com/iuliandita/agents for the coding agents I use, following its INSTALL.md
 > "Agent-Driven Setup" runbook, and keep it updated daily.
 
-The runbook is written for an agent to follow step by step. It clones the repo, detects installed harnesses, confirms the target list and any private-overlay trust with you, previews, deploys, verifies, and schedules `scripts/update`, which pulls, checks, redeploys, and fails loudly. Everything it deploys is backed up first, and nothing outside the listed harnesses is touched.
+The [runbook](INSTALL.md#agent-driven-setup) detects your harnesses, asks before it picks targets or sends private context anywhere, previews, deploys, verifies, and schedules a daily `scripts/update`.
 
-To install by hand, use Git, Python 3.11+, and Bash; GitHub CLI is optional. Clone the stable channel:
+To install by hand, you need Git, Python 3.11+, and Bash. On Windows, use [WSL](INSTALL.md#windows).
 
 ```bash
 git clone -b main https://github.com/iuliandita/agents.git
 cd agents
 ```
 
-Clone with `-b develop` for the nightly channel. The launchers use the checkout's `.venv` when present and also work with `python3` alone on PATH. No global `python` alias is needed. See the [environment setup](INSTALL.md#prerequisites), including the macOS interpreter notes, then follow [Usage](#usage).
+See [Prerequisites](INSTALL.md#prerequisites) for macOS and virtual environments, and [Upgrade to v7](INSTALL.md#upgrade-to-v7) if you run v6.
 
 ## Usage
 
-Render all supported harness files into `build/generated/`:
-
-```bash
-scripts/sync-ai-prompts
-```
-
-Harnesses that share an output filename, such as `AGENTS.md`, render into per-harness subdirectories so targets do not overwrite each other.
-
-Preview and deploy only the harnesses you use:
+Preview, then deploy, only the harnesses you use:
 
 ```bash
 scripts/sync-ai-prompts --target claude,codex --dry-run
+scripts/render-agents --target claude,codex --dry-run
 scripts/sync-ai-prompts --target claude,codex --deploy
+scripts/render-agents --target claude,codex --deploy
 ```
 
-Real deploys refuse when two selected harnesses resolve to the same path, for example after overriding a path with its `*_AGENTS_PATH` env var. Use `--target` for routine deploys so only the harnesses you use are written.
+Changed files are backed up to `.backups/` first. A file this repo did not write is refused unless you pass `--adopt`.
 
-Preview deploy paths for every harness without writing:
+Without a mode flag, both commands only render, into `build/`. `scripts/update` pulls and then deploys everything for the harnesses you saved. Every command takes `--json`; see [messages, exit codes, and JSON](INSTALL.md#messages-exit-codes-and-json-output).
 
-```bash
-scripts/sync-ai-prompts --dry-run
-```
-
-Render only a few harnesses:
-
-```bash
-scripts/sync-ai-prompts --target claude,codex,opencode
-```
-
-Every user-facing command takes `--json` to print one JSON object to stdout, with human output on stderr. The keys are in [INSTALL.md](INSTALL.md#messages-exit-codes-and-json-output).
-
-## What it does
-
-The rules are opinionated and shaped by 20+ years in IT and DevOps, production incidents, code reviews, and research. Use the parts that fit your workflow.
-
-- Stores canonical prompt fragments in `prompts/`.
-- Merges two optional gitignored overlays: `prompts/local.md` for every harness and `prompts/private.md` for the harnesses you trust.
-- Renders public operational-rule variants for Claude Code, OpenAI Codex, OpenCode, Command Code, Antigravity, Oh My Pi, and Hermes Agent. It also renders a generic project-level `AGENTS.md` target for other tools.
-- Separates deployable global targets from manual project-local targets when no verified global operational rules path is known.
-- Does not generate persona, identity, memory, provider credential, model settings, MCP, plugin, or assistant-profile files.
-- Deploys rendered files to resolved global paths with backups.
-- Renders four reusable subagent roles from `agents/` into six harness formats.
-- Provides opt-in shared and local project instruction templates and a portable context-consolidation skill.
-- Lints public prompt sources, including `prompts/private.example.md`, for private paths, token-like secrets, missing harness fragments, and non-ASCII drift. The core has a 100-line cap and each harness fragment has a 20-line cap.
-
-## How it works
+## What gets deployed
 
 ```mermaid
 flowchart LR
     core["prompts/<br>canonical fragments"] --> sync["scripts/sync-ai-prompts"]
     local["prompts/local.md<br>every harness, gitignored"] -.-> sync
     private["prompts/private.md<br>trusted harnesses, gitignored"] -.-> sync
-    sync --> build["build/generated/"]
-    sync -->|"--target ... --deploy<br>with backups"| rules["global rules file<br>of each harness"]
+    sync -->|"--deploy"| rules["global rules file<br>of each harness"]
     roles["agents/<br>four subagent roles"] --> render["scripts/render-agents"]
     render -->|"--deploy"| native["subagent files in each<br>harness's native format"]
 ```
 
-`sync-ai-prompts` accepts `--stamp` and `--out-dir` for rendered output. `render-agents` and `render-hermes` also accept `--out-dir`.
+- One global rules file per harness: a short harness note, the shared core, and your overlays.
+- Four role files per harness. Each starts with the hard rules in `prompts/invariants.md`.
+- For Hermes, one entry in its `config.yaml`, merged by [`scripts/render-hermes`](INSTALL.md#hermes-global-rules).
 
-## Layout
+It does not write personas, memory, credentials, model settings, MCP servers, or plugins. The rules make workflow-style skills opt-in, but they are guidance and cannot disable a skill.
 
-```text
-agents/                   # tool-agnostic subagent sources
-prompts/
-  models.json             # tracked model defaults
-  models.local.example.json # local model override template
-  deploy-targets.txt      # optional gitignored deployment targets
-  private-harnesses.txt   # optional gitignored private-overlay trust list
-  core.md                 # shared rules
-  invariants.md           # hard rules rendered into every subagent role
-  local.example.md        # tracked template for the local overlay
-  local.md                # optional gitignored overlay, every harness
-  private.example.md      # tracked template for the private overlay
-  private.md              # optional gitignored overlay, trusted harnesses only
-  private-patterns.example.txt  # template for local leak-check markers
-  harnesses/
-    claude.md             # prepended to Claude output
-    codex.md              # prepended to Codex output
-    opencode.md           # prepended to OpenCode output
-    AGENTS.md             # generic fragment for project-level AGENTS.md targets
-    ...
-scripts/
-  render_prompts.py       # renderer and deploy logic
-  sync-ai-prompts         # wrapper for render/deploy
-  render_invariants.py    # removes the per-turn hooks that v6 installed
-  render-invariants       # wrapper for the hook removal
-  render-agents           # wrapper for the subagent renderer
-  render_agents.py        # subagent renderer
-  render_hermes.py        # Hermes global-rules merger (agent.coding_instructions)
-  render-hermes           # wrapper for the Hermes merger
-  update.py               # pull, check, and redeploy everything for saved targets (cron-safe)
-  update                  # wrapper for the updater
-  python-runtime.sh       # POSIX interpreter selection (sourced by bash wrappers)
-  install_workflow.py     # explicit-destination consolidation skill installer
-  lint_prompts.py         # prompt-source linter
-assets/                   # logo and wordmark
-skills/consolidate-agents-md/  # portable project context workflow
-templates/project/        # opt-in shared and private instruction examples
-tests/                    # render, deploy, installer, lint, and CI regression tests
-docs/                     # harness contract, surfaces, legacy harnesses
-```
+Two parts are separate and manual: the [consolidation skill](INSTALL.md#context-consolidation-workflow), which cleans up project instructions and memory when you ask for it, and the [templates](INSTALL.md#project-instructions-shared-or-private) for project instructions shared with colleagues.
 
-## Local and Private Overlays
+## Subagent roles
 
-Public prompt fragments stay anonymized. Your own rules go in two gitignored overlays, appended after the shared core in this order:
-
-| Overlay | Holds | Reaches |
-|---|---|---|
-| `prompts/local.md` | Operational preferences safe for any provider: shell quirks, deploy lists, branch and release habits, tool preferences | Every harness you render or deploy |
-| `prompts/private.md` | Sensitive context: hosts, networks, identities, machine paths, company rules | Only harnesses you list as trusted |
-
-```bash
-cp prompts/local.example.md prompts/local.md
-cp prompts/private.example.md prompts/private.md
-printf '%s\n' claude codex > prompts/private-harnesses.txt   # only harnesses whose provider you trust; 'all' for every one
-```
-
-The harness is not the trust boundary; the model provider behind it is, and only you know which provider each harness uses. So there is no built-in trust list. `prompts/private.md` reaches only the harnesses named in `prompts/private-harnesses.txt` (one per line) or `AGENTS_PRIVATE_HARNESSES` (comma-separated), and `all` covers every supported harness. Unknown names fail the render. When the private overlay exists but is withheld from a selected harness, render and deploy print a notice naming it.
-
-Project-level targets (`generic` and Hermes through `HERMES_AGENTS_PATH`) never receive either overlay, because those files can end up committed or reach agents on providers you did not vet. Hermes' global `agent.coding_instructions` merge does receive them.
-
-Rendered output can contain overlay content. Do not publish generated files or copy them into tracked project instructions.
-
-To keep your own hosts, domains, and names out of a fork or a contribution, list them as leak markers. Copy `prompts/private-patterns.example.txt` to `prompts/private-patterns.txt` (gitignored) and replace the placeholders, or set `AGENTS_PRIVATE_PATTERNS` to comma- or newline-separated markers. `python scripts/lint_prompts.py` then fails if any tracked file, not only the prompt sources, contains one. Without a local list the scan is skipped, so CI on a clean fork is unaffected.
-
-## Workflow Activation
-
-The shared prompt makes workflow-style skills opt-in. Use them only on an explicit request for that workflow or a repository instruction, including aliases and calls from other skills. Ordinary brainstorming and implementation requests do not opt in. Other skills are selected when requested or when they materially help the task.
-
-This changes the rendered guidance, not installed skill files or discovery metadata. Higher-priority harness requirements can still trigger workflows. It is not a runtime disable switch.
-
-This first conservative pass preserves the operational safeguards and model settings. Source and render checks verify that the policy is present; they do not measure model behavior or token savings. Compare representative tasks at the same model and effort before further consolidation or effort changes.
-
-## Project Instructions
-
-For project instructions shared with colleagues, use the optional [shared and local layout](INSTALL.md#project-instructions-shared-or-private). It keeps `AGENTS.md` in version control and developer-specific details in ignored `AGENTS.local.md`, with companions for Claude. Existing private-only projects need no migration.
-
-## Context Consolidation
-
-The portable [consolidate-agents-md skill](skills/consolidate-agents-md/SKILL.md) keeps project instructions lean and aligns companion files. It also consolidates and then clears project memory after a manifest-checked backup, verified writes, and a checksum gate, and it preserves shared and local separation.
-
-The global prompt suggests it once at task completion when durable discoveries or drift warrant it; only explicit invocation runs it. See [installation and invocation](INSTALL.md#context-consolidation-workflow). Prompt deployment does not install this skill. Run its installer separately; installing it does not consolidate or clear memory.
-
-## Invariants Reinforcement
-
-`prompts/invariants.md` holds a short block of hard rules for subagents, whose memory loading varies by agent type. `render-agents` puts it at the top of every rendered role; paste it by hand into agents defined outside this repo. The main session gets its rules from the global rules file.
-
-Version 6 also injected this block into every Claude Code and Antigravity turn through a hook. `scripts/render-agents --deploy` removes that hook and its settings entry for each selected target, after a backup. It removes only a script that carries this repo's header, and it follows `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH`, and `CLAUDE_CONFIG_DIR`. To clean a harness you no longer deploy to, run `scripts/render-invariants --harness antigravity --deploy`.
-
-## Subagent Roster
-
-Specialized subagents beat general-purpose ones for two reasons: a clean context window per dispatch, and a fixed compact output the main thread can consume cheaply. `agents/*.md` defines four roles once, tool-agnostic. `scripts/render-agents` emits native definitions for Claude Code, Codex, OpenCode, Command Code, Antigravity, and Oh My Pi. Hermes has no per-role prompt file (delegation is configured under `delegation:` in `config.yaml`), so its four roles are a documented manual paste rather than a rendered file.
+A subagent gets a clean context and returns a short, fixed output. The sources are in `agents/`.
 
 | agent | tier | effort | tools | returns |
 |---|---|---|---|---|
@@ -187,83 +70,35 @@ Specialized subagents beat general-purpose ones for two reasons: a clean context
 | builder | mid | medium | read, search, edit, write, shell | diff receipt for named files and named checks |
 | reviewer | flagship | high | read, search, shell-ro | one severity-tagged line per finding |
 
-The core prompt uses subagents for independent parallel work and for reads whose output the main thread does not need in full; small or tightly coupled work stays inline. Each worker gets a self-contained brief with owned files and check commands, and the main thread keeps decisions, integration, and the final answer.
+`shell-ro` gives a shell only on Codex, which can enforce a read-only sandbox. Elsewhere, hand the reviewer a diff, a patch file, or named files.
 
-The prompt asks for the cheapest model that can do a task, at that model's default effort, and raises either after an observed failure. Role defaults are starting points; an explicit model from the user wins.
+`prompts/models.json` maps tiers to models per harness. Override it in `prompts/models.local.json`; see [Models and effort](INSTALL.md#models-and-effort).
 
-Tiers map to models per harness:
+## Local and private overlays
 
-- Claude Code: `haiku` for `cheap` (at the role's own effort), `sonnet`, `opus`, and `fable` (the megamind model, opt-in) for `apex`.
-- Codex: `gpt-6-luna`, `gpt-6.1-terra` for `mid`, `gpt-6.2-sol` for `flagship`, and `gpt-6.3-astra` for `apex`.
-- Antigravity: `flash` and `pro`.
-- Oh My Pi: its `@smol`, `@default`, and `@slow` model roles.
-- OpenCode and Command Code: working defaults from the tracked `prompts/models.json` (`opencode-go/...` and Command Code's own model IDs), so tiering is on out of the box.
+Your own rules go in two gitignored files, appended after the shared core:
 
-OpenCode effort renders as the agent's `variant`, limited to names each model declares (DeepSeek V4.1 Flash, GLM-5.3, and GLM-5.3 Flash `low`/`high`/`max`, Kimi K3 `max`). Rendering fails when a mapped variant is not in the model's `variants` list; see the [2026-10-09 OpenCode notes](docs/harness-contract.md#opencode-effort-variants-2026-10-09).
+| Overlay | Holds | Reaches |
+|---|---|---|
+| `prompts/local.md` | Preferences that are safe for any provider | Every harness you deploy |
+| `prompts/private.md` | Hosts, networks, identities, company rules | Only harnesses you list as trusted |
 
-Command Code effort renders as `reasoningEffort`. Its cheap tier pins `high`, because DeepSeek V4.1 Flash accepts `off`, `low`, `high`, and `max` there and an unsupported level falls back to the model default; see the [2026-11-13 Command Code notes](docs/harness-contract.md#command-code-effort-levels-2026-11-13).
-
-A tier can carry an effort (`{"model": "...", "effort": "max"}`), so a harness that runs one model on every tier still varies depth by tier. Effort levels run `low`, `medium`, `high`, `xhigh`, `max`. `prompts/models.local.json` overrides any tier, effort map, or single agent without touching tracked files; copy `prompts/models.local.example.json` to start. A harness with no tier map fails loudly unless you pass `--allow-inherit`.
-
-The portable Claude `haiku`, `sonnet`, and `opus` aliases resolve to Haiku 5.5, Sonnet 5.6, and Opus 5.6 on Claude Code 2.1.354 or later with the Anthropic API. Bedrock, Google Cloud, Microsoft Foundry, and Claude Platform on AWS usually resolve `haiku` to Haiku 4.5, which has no effort control, and gateways, local pins, regions, or organization limits can resolve any alias differently. The cheap tier keeps each role's effort: the explorer and researcher run Haiku at `medium`, because Haiku 5.5 at `low` skips searches and checks more often. Start bounded coding at `medium` and use `high` for harder work. Check resolved models and API compatibility before deployment; see the [2026-10-08 Haiku 5.5 notes](docs/harness-contract.md#claude-haiku-55-2026-10-08) and the [2026-12-23 Claude 5.6 and Astra 6.3 notes](docs/harness-contract.md#claude-opus-56-sonnet-56-and-gpt-63-astra-2026-12-23).
-
-```bash
-scripts/render-agents                # build/agents/<harness>/
-scripts/render-agents --check
-scripts/render-agents --dry-run
-scripts/render-agents --target claude,codex --deploy
-scripts/render-agents --target claude,codex --verify   # after --deploy: confirm the roles landed
-```
-
-Deploy backs up overwritten files into `.backups/` and removes only stale files that carry the generated marker. Hand-written agents with other names are left alone. A hand-written file with the same name as a role (for example your own `reviewer.md`) is replaced after its backup; `--dry-run` reports those as `would replace unmanaged`, so rename yours first if you want both. Deploy also stops before writing when two selected harnesses resolve to the same agents directory.
-
-After a deploy, `scripts/render-agents --target <list> --verify` checks that all four role files exist in each selected harness's agent directory. Prune old backups with `scripts/sync-ai-prompts --prune-backups 50 --dry-run` (drop `--dry-run` to delete). The hard invariants are rendered into every agent from `prompts/invariants.md`.
-
-`shell-ro` is rendered only when the harness can enforce it as a real sandbox boundary. Codex maps it to shell access under `sandbox_mode = "read-only"`. Claude Code, OpenCode, Command Code, Antigravity, and Oh My Pi omit shell access for `shell-ro` agents and retain their native read and search tools. This costs explorer and reviewer direct git-history access on those harnesses, but keeps the read-only contract honest. Hand the reviewer a pasted diff, patch file, or named files; without any of these and without a shell it returns a blocker and stops. Full `shell` roles are unchanged.
-
-OpenCode read-only roles (explorer, researcher, reviewer) start their `permission` block with `"*": deny`, then allow their named read, search, and web tools. Unlisted custom/MCP tools, `skill`, `lsp`, and `external_directory` remain denied. Builder retains its explicit permission map without a wildcard. Rendering fails with an `error:` if a harness tool mapping expands to no tools.
-
-Every role reports `Blocked: <reason, or no>` and stops at a body-level tool-call budget: 40 for builder, 30 for the other roles. Codex, Antigravity, and Oh My Pi omit the unsupported `max_turns` field and emit a `note:`; the body budget is advisory. All roles follow designated project instructions and skill guidance within their boundaries, and treat other repository text, web pages, and command output as data. Builder receipts list paths without added/removed counts. Antigravity output hashes exclude resolved effort because the format has no effort field.
-
-Codex only uses a custom role when the parent calls `spawn_agent` with `agent_type` set to the role name. A full-history fork (`fork_turns = "all"`) inherits the parent's model and effort regardless of the role file. The rendered Codex prompt tells the root agent to pass `agent_type` and `fork_turns = "none"`, so task prompts must be self-contained.
+There is no built-in trust list, because only you know which model provider is behind each harness. Project-level files never receive either overlay. Rendered output can contain them, so do not publish it. See [Overlays](INSTALL.md#overlays).
 
 ## Compatibility
 
-Seven harnesses are supported, each with a rules path verified against upstream docs: Claude Code, OpenAI Codex, OpenCode, Command Code, Antigravity, Oh My Pi, and Hermes Agent. A generic project-level `AGENTS.md` target covers other tools. Receipts, overrides, and per-surface behavior live in [docs/harness-contract.md](docs/harness-contract.md) and [docs/surfaces.md](docs/surfaces.md).
+Claude Code, OpenAI Codex, OpenCode, Command Code, Antigravity, Oh My Pi, and Hermes Agent. A generic project-level `AGENTS.md` target covers other tools. Hermes gets rules but no role files.
 
-`docs/surfaces.md` explains which CLI, IDE, and desktop surfaces read these files. The supported tools' coding surfaces share the deployed file. That includes Claude Desktop's Code tab, the Codex integration in the ChatGPT desktop app, OpenCode desktop, Antigravity's desktop, IDE, and CLI, and the Hermes desktop app. The account-synced chat surfaces do not.
-
-Codex reads the global `AGENTS.md` and the project's `AGENTS.md` files under one combined cap, `project_doc_max_bytes`, which defaults to 32 KiB. The rendered Codex file is held to 32 KiB, so with the default cap it leaves no room for project instructions and Codex truncates them silently. Set `project_doc_max_bytes = 40960` in `~/.codex/config.toml` after deploying. The rendered Antigravity file is held to 24,000 bytes, where that tool cuts a rule file.
-
-List targets, support levels, and resolved paths:
-
-```bash
-scripts/sync-ai-prompts --list-targets
-```
-
-Each target can be overridden with its environment variable, such as `CLAUDE_AGENTS_PATH`, `CODEX_AGENTS_PATH`, `ANTIGRAVITY_AGENTS_PATH`, or `HERMES_AGENTS_PATH`. Manual targets (`hermes`, `generic`) require an explicit override before deploy writes anything. Harnesses removed from the catalog are listed in [docs/legacy-harnesses.md](docs/legacy-harnesses.md) with a re-add recipe.
-
-Hermes has no global Markdown rules file. Its global operational rules live in `agent.coding_instructions` in `$HERMES_HOME/config.yaml`. Merge the shared core there with `scripts/render-hermes --dry-run` and then `scripts/render-hermes --deploy`. The merge is a comment-preserving line edit with a backup, so unrelated settings and comments are kept.
+The CLI, IDE, and desktop coding surfaces of a tool read the same deployed files. Account-synced chat surfaces do not. Paths, precedence, sources, and limits are in the [harness contract](docs/harness-contract.md); dropped harnesses are in [legacy harnesses](docs/legacy-harnesses.md).
 
 ## Verification
 
-After a deploy, check that the deployed files match a fresh render and that the roles landed:
-
 ```bash
-scripts/sync-ai-prompts --check
 scripts/sync-ai-prompts --target claude,codex --status
-scripts/render-agents --check
 scripts/render-agents --target claude,codex --verify
 ```
 
-`--status` exits 1 when a deployed rules file differs from a fresh render, and `--verify` checks only that role files exist. The full list of maintainer checks is in [CONTRIBUTING.md](CONTRIBUTING.md#checks-and-documentation). When a change touches prompt sources, renderers, deployment, overlays, or the workflow skill, update the affected docs in the same PR.
-
-## GitHub Actions
-
-- `.github/workflows/ci.yml` runs on pull requests and on pushes to `develop` and `main`. The `lint` job runs the prompt lint, the stack conventions check, actionlint, shell syntax checks, and the render checks. The `test` job runs pytest, Python compile checks, and a dry-run render on Python 3.11 through 3.15. The `macos-setup` job runs the tests and render smoke checks on macOS with Python 3.11. The `markdown` job runs a pinned markdownlint-cli2 over the root docs and `docs/`, and the `links` job runs lychee over the same files, including heading anchors.
-- `.github/workflows/security.yml` runs CodeQL, zizmor, and a secret scan (`secrets`) with a pinned gitleaks binary.
-- Every job has a timeout, every checkout sets `persist-credentials: false`, and Renovate groups action and pip updates and waits seven days before proposing a release.
-- `.github/workflows/release.yml` runs when a `v*` tag is pushed. It checks that the tag is on `main`, that CI passed for the tagged commit, and that CHANGELOG.md has a dated section for the version. It then creates or updates a GitHub release with that CHANGELOG section as the notes.
+`--status` exits 1 when a deployed rules file differs from a fresh render. `--verify` checks only that the role files exist. Maintainer checks are in [CONTRIBUTING.md](CONTRIBUTING.md#checks-and-documentation).
 
 ## How the stack fits together
 
