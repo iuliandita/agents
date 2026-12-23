@@ -271,8 +271,11 @@ def network_shell_lines(text: str) -> list[tuple[int, str]]:
     return hits
 
 
-def lint_concealed(path: Path) -> int:
-    """Flag what a reviewer can miss in a diff: hidden Unicode and network-to-shell commands."""
+def lint_concealed(path: Path, private: bool = False) -> int:
+    """Flag what a reviewer can miss in a diff: hidden Unicode and network-to-shell commands.
+
+    Private files are reported by line number only, so their text does not end up in logs.
+    """
     raw = path.read_bytes()
     if b"\0" in raw:
         return 0
@@ -280,16 +283,18 @@ def lint_concealed(path: Path) -> int:
     failures = 0
     for line_no, line in enumerate(text.splitlines(), start=1):
         if any(map(is_hidden_codepoint, line)):
-            error(f"{path}:{line_no}: hidden Unicode: {visible_text(line)}")
+            hidden = ", ".join(sorted({f"U+{ord(char):04X}" for char in line if is_hidden_codepoint(char)}))
+            error(f"{path}:{line_no}: hidden Unicode: {hidden if private else visible_text(line)}")
             failures += 1
     for line_no, line in network_shell_lines(text):
-        error(f"{path}:{line_no}: network-to-shell command: {visible_text(line)}")
+        error(f"{path}:{line_no}: network-to-shell command" + ("" if private else f": {visible_text(line)}"))
         failures += 1
     return failures
 
 
 def concealed_scan_files(repo_root: Path) -> list[Path]:
     candidates = [path for name in PROMPT_DIRS for path in (repo_root / name).rglob("*")]
+    candidates.append(repo_root / "AGENTS.md")
     candidates.extend(overlay_dir(repo_root) / name for name in OVERLAY_FILES)
     return sorted({path for path in candidates if path.is_file()})
 
@@ -364,7 +369,7 @@ def main() -> int:
         failures += lint_file(example, private_patterns=private_patterns)
 
     for path in concealed_scan_files(repo_root):
-        failures += lint_concealed(path)
+        failures += lint_concealed(path, private=path.name in OVERLAY_FILES)
 
     failures += lint_tracked_markers(repo_root, load_user_patterns(repo_root))
     failures += lint_tracked_overlays(repo_root)
