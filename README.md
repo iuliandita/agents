@@ -233,7 +233,7 @@ When a configured Jev/TypeSafe API key and a relevant installed skill such as `t
 Tiers map to models per harness:
 
 - Claude Code: `haiku` for `cheap` (at the role's own effort), `sonnet`, `opus`, and `fable` (the megamind model, opt-in) for `apex`.
-- Codex: `gpt-6-luna`, `gpt-6.1-terra` for `mid`, `gpt-6.2-sol` for `flagship`, and `gpt-6.2-astra` for `apex`.
+- Codex: `gpt-6-luna`, `gpt-6.1-terra` for `mid`, `gpt-6.2-sol` for `flagship`, and `gpt-6.3-astra` for `apex`.
 - Antigravity: `flash` and `pro`.
 - Oh My Pi: its `@smol`, `@default`, and `@slow` model roles.
 - OpenCode and Command Code: working defaults from the tracked `prompts/models.json` (`opencode-go/...` and Command Code's own model IDs), so tiering is on out of the box.
@@ -244,7 +244,7 @@ Command Code effort renders as `reasoningEffort`. Its cheap tier pins `high`, be
 
 A tier can carry an effort (`{"model": "...", "effort": "max"}`), so a harness that runs one model on every tier still varies depth by tier. Effort levels run `low`, `medium`, `high`, `xhigh`, `max`. `prompts/models.local.json` overrides any tier, effort map, or single agent without touching tracked files; copy `prompts/models.local.example.json` to start. A harness with no tier map fails loudly unless you pass `--allow-inherit`.
 
-The portable Claude `haiku` and `sonnet` aliases resolve to Haiku 5.5 and Sonnet 5.5 on current Claude Code with the Anthropic API. Bedrock, Google Cloud, Microsoft Foundry, and Claude Platform on AWS resolve `haiku` to Haiku 4.5, which has no effort control, and local pins can resolve either differently. The cheap tier keeps each role's effort: the explorer, researcher, and verifier run Haiku at `medium`, because Haiku 5.5 at `low` skips searches and checks more often. Start bounded coding at `medium` and use `high` for harder work. Check resolved models and API compatibility before deployment; see the [2026-10-08 Haiku 5.5 notes](docs/harness-contract.md#claude-haiku-55-2026-10-08) and the [2026-09-29 model migration notes](docs/harness-contract.md#model-migration-compatibility-2026-09-29).
+The portable Claude `haiku`, `sonnet`, and `opus` aliases resolve to Haiku 5.5, Sonnet 5.6, and Opus 5.6 on Claude Code 2.1.354 or later with the Anthropic API. Bedrock, Google Cloud, Microsoft Foundry, and Claude Platform on AWS usually resolve `haiku` to Haiku 4.5, which has no effort control, and gateways, local pins, regions, or organization limits can resolve any alias differently. The cheap tier keeps each role's effort: the explorer, researcher, and verifier run Haiku at `medium`, because Haiku 5.5 at `low` skips searches and checks more often. Start bounded coding at `medium` and use `high` for harder work. Check resolved models and API compatibility before deployment; see the [2026-10-08 Haiku 5.5 notes](docs/harness-contract.md#claude-haiku-55-2026-10-08) and the [2026-12-23 Claude 5.6 and Astra 6.3 notes](docs/harness-contract.md#claude-opus-56-sonnet-56-and-gpt-63-astra-2026-12-23).
 
 ```bash
 scripts/render-agents                # build/agents/<harness>/

@@ -170,11 +170,11 @@ def test_codex_mid_and_flagship_tiers_render_model_and_keep_role_effort(tier, mo
 
 
 @pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh", "max"])
-def test_commandcode_mid_renders_sonnet_5_5_with_mapped_effort(effort):
+def test_commandcode_mid_renders_sonnet_5_6_with_mapped_effort(effort):
     role = spec(tier="mid", effort=effort)
     resolved = ra.resolve(role, "commandcode", {}, DEFAULTS)
     data = yaml.safe_load(ra.render_commandcode(role, resolved, INVARIANTS).split("---")[1])
-    assert data["model"] == "claude-sonnet-5-5"
+    assert data["model"] == "claude-sonnet-5-6"
     assert data["reasoningEffort"] == {"xhigh": "high", "max": "high"}.get(effort, effort)
     assert resolved.notices == []
 
@@ -222,7 +222,7 @@ ANY = object()
         (dict(tier="flagship", effort="high"), "claude", {}, DEFAULTS, "opus", "high", False),
         (dict(tier="cheap", effort="low"), "claude", {}, DEFAULTS, "haiku", "low", False),
         (dict(tier="cheap", effort="medium"), "claude", {}, DEFAULTS, "haiku", "medium", False),
-        (dict(tier="apex"), "codex", {}, DEFAULTS, "gpt-6.2-astra", ANY, False),
+        (dict(tier="apex"), "codex", {}, DEFAULTS, "gpt-6.3-astra", ANY, False),
         (dict(tier="mid"), "opencode", {}, DEFAULTS, "opencode-go/glm-5.3", "low", False),
         (dict(tier="mid", effort="xhigh"), "opencode", {}, DEFAULTS, ANY, "max", False),
         (

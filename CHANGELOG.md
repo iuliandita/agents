@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow semanti
 
 ## [Unreleased]
 
+- Codex `apex` moves to `gpt-6.3-astra`, and Command Code `mid` and `flagship` to `claude-sonnet-5-6` and `claude-opus-5-6`; the Claude prompt says which aliases differ by provider. Redeploy the prompts and the Codex and Command Code roles to pick them up (#250).
+
 ## [6.0.1] - 2026-11-18
 
 - Codex `flagship` moves to `gpt-6.2-sol` and `apex` to `gpt-6.2-astra`; redeploy the Codex roles to pick them up (#242).

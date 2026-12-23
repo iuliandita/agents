@@ -29,11 +29,12 @@
     "models-agents": {
       "breaking": "none",
       "docs": [
+        "CHANGELOG.md",
         "README.md",
         "docs/harness-contract.md"
       ],
-      "fingerprint": "4cc2a5613106d13c8d8a5a851d4e45c112176fa4dd5d1967afcc424fbb791389",
-      "note": "Update the Codex flagship and apex model tiers."
+      "fingerprint": "b3ae303544e0976d90cb911bcae65f4c6e8f348fff5cb23549312170cbbb0446",
+      "note": "Name gpt-6.3-astra as Codex apex and the 5.6 IDs as Command Code mid and flagship, with the override that keeps the old model."
     },
     "overlays-trust": {
       "breaking": "none",
@@ -52,8 +53,8 @@
         "README.md",
         "docs/harness-contract.md"
       ],
-      "fingerprint": "f2a935a11e2465c4218f0737e9fdfa2688199654966d661316b249735c4d3638",
-      "note": "Record the Command Code effort levels DeepSeek V4.1 Flash accepts and the pinned cheap tier."
+      "fingerprint": "1e9b3c87152d3f07e96e1a5727a2242d406dd7673c3262f97545ca3931b795f0",
+      "note": "Say which Claude aliases resolve to 5.6 and 5.5 by default, what can change them, and what 5.6 changes for API integrations."
     },
     "workflow-templates": {
       "breaking": "none",

@@ -196,6 +196,34 @@ On 2026-10-08, installed Command Code returned exit 0 from `commandcode --no-aut
 and listed `claude-haiku-5-5`. Its tracked cheap tier is unchanged; set it in `models.local.json` to
 use Haiku there.
 
+## Claude Opus 5.6, Sonnet 5.6, and GPT-6.3 Astra (2026-12-23)
+
+`claude-opus-5-6` and `claude-sonnet-5-6` were released 2026-12-21, at $4 / $20 and $2 / $10 per MTok.
+Claude Code needs 2.1.354 or later for them, and its provider table resolves `opus` and `sonnet` to 5.6
+by default on the Anthropic API and the listed cloud providers. A Claude apps gateway sets its own
+aliases, and Bedrock Mantle, fast mode, regions, and organization limits can select another version. See
+[Claude Code model configuration](https://code.claude.com/docs/en/model-config). The tracked Claude
+tiers stay portable aliases, and Command Code's `mid` and `flagship` pin the 5.6 IDs. Both models accept
+`low` through `max` with `medium` as the API default.
+
+API integrations must account for these changes from 5.5:
+
+- Sonnet 5.6 drops `between_tools`: thinking is always adaptive, and `disabled`, `between_tools`, and
+  `budget_tokens` return 400 at every effort. Opus 5.5 already behaved this way.
+- Changing `system`, `tools`, or an earlier message while replaying thinking blocks returns 400 by default.
+- Opus 5.6 needs 30-day data retention unless the account is eligible for zero data retention; Sonnet
+  5.6 does not.
+
+Details: [Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6) and the
+[Sonnet 5.6 migration guide](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide).
+
+The Codex `apex` tier uses `gpt-6.3-astra`, released 2026-12-11 at the 6.2 price ($8 / $40). It accepts
+`low` through `max`. See the [model reference](https://developers.openai.com/api/docs/models/gpt-6.3-astra).
+To keep 6.2, set `"apex": "gpt-6.2-astra"` under `codex.tiers` in `prompts/models.local.json`.
+
+On 2026-12-23, Command Code 1.100.1 listed both 5.6 IDs in `cmd --list-models`, and Codex CLI 0.180.0
+listed `gpt-6.3-astra` in `codex debug models`. This confirms the IDs, not account availability.
+
 ## Model migration compatibility (2026-09-29)
 
 These model-specific receipts cover the Sonnet 5.5 and GPT-6.1 Sol migration, not a fresh verification
@@ -205,8 +233,8 @@ new APIs or beta features.
 
 ### Claude Sonnet 5.5
 
-The API model ID is `claude-sonnet-5-5`. Current Claude Code resolves `sonnet` to Sonnet 5.5 on the
-Anthropic API; other providers can resolve an older version, and environment overrides can pin it.
+The API model ID is `claude-sonnet-5-5`. `sonnet` now resolves to Sonnet 5.6 (see above); these notes
+apply where 5.5 is still pinned.
 Keep the portable alias; the Haiku 5.5 notes above replace the cheap tier. Start bounded coding at `medium`, harder work at
 `high`, and routine lookup at `low`; recalibrate on representative tasks. The adaptive API default of
 `high` is not a coding-effort recommendation. See [Claude Code model configuration](https://code.claude.com/docs/en/model-config)
@@ -235,7 +263,7 @@ them only after verifying the harness and provider support. This migration adds 
 
 ### OpenAI GPT-6.2 Sol and Astra (2026-11-17)
 
-The Codex `flagship` tier uses `gpt-6.2-sol` and `apex` uses `gpt-6.2-astra`, both released
+The Codex `flagship` tier uses `gpt-6.2-sol`. It and `gpt-6.2-astra`, the previous `apex`, were released
 2026-11-17. Sol costs $2 / $10 and Astra $8 / $40 per million input / output tokens. Codex defaults
 to `low` effort and supports `low` through `ultra`. See the [Sol model reference](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
 and [Astra model reference](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
