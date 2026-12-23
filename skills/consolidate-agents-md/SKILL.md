@@ -94,19 +94,20 @@ Shell variables may not survive between tool calls: start each later command wit
 per line, to `"$backup/manifest"`, and the memory file paths alone to `"$backup/memory"`.
 
 ```sh
+while IFS= read -r f || [ -n "$f" ]; do
+  sha256sum -- "$f" || exit 1
+done < "$backup/memory" > "$backup/sums" &&
 tar -cf "$backup/originals.tar" -T "$backup/manifest" &&
 tar -tf "$backup/originals.tar" > "$backup/listed" &&
 test "$(awk 'END {print NR}' "$backup/listed")" -eq "$(awk 'END {print NR}' "$backup/manifest")" &&
 awk 'FILENAME == ARGV[1] { ok[$0] = 1; next }
   !($0 in ok) { print "not in the manifest: " $0; bad = 1 }
   END { exit bad }' "$backup/manifest" "$backup/memory" &&
-while IFS= read -r f || [ -n "$f" ]; do
-  sha256sum -- "$f" || exit 1
-done < "$backup/memory" > "$backup/sums" &&
-test "$(awk 'END {print NR}' "$backup/sums")" -eq "$(awk 'END {print NR}' "$backup/memory")"
+test "$(awk 'END {print NR}' "$backup/sums")" -eq "$(awk 'END {print NR}' "$backup/memory")" &&
+sha256sum -c --status "$backup/sums"
 ```
 
-The block must exit 0 before anything changes; otherwise fix the cause and rerun the whole block.
+The last line proves no memory file changed while it was archived. The block must exit 0 before anything changes; otherwise fix the cause and rerun the whole block.
 
 Read every in-scope memory entry and show its original contents in the transcript,
 as requested by this workflow. Redact secret values such as tokens and passwords;
