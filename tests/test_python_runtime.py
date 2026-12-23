@@ -1,5 +1,4 @@
 import json
-import os
 from pathlib import Path
 import shutil
 import shlex
@@ -163,29 +162,6 @@ def test_invalid_repository_venv_never_falls_back(runtime, invalid):
     assert result.returncode == 0, result.stderr
 
 
-PWSH = shutil.which("pwsh")
-
-
-@pytest.mark.skipif(PWSH is None, reason="pwsh not installed")
-@pytest.mark.parametrize("wrapper", WRAPPERS)
-def test_powershell_wrappers_run(wrapper):
-    result = subprocess.run(
-        [PWSH, "-NoProfile", "-File", str(REPO / "scripts" / f"{wrapper}.ps1"), "--help"],
-        cwd=REPO, capture_output=True, text=True,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "usage:" in result.stdout
-
-
-@pytest.mark.skipif(PWSH is None, reason="pwsh not installed")
-def test_powershell_wrapper_preserves_error_status():
-    result = subprocess.run(
-        [PWSH, "-NoProfile", "-File", str(REPO / "scripts/sync-ai-prompts.ps1"), "--not-a-valid-option"],
-        cwd=REPO, capture_output=True, text=True,
-    )
-    assert result.returncode == 2
-
-
 @pytest.mark.parametrize("old", [False, True])
 def test_missing_python_exits_three_and_reports_json(runtime, old):
     _, bin_dir, _ = runtime
@@ -198,14 +174,3 @@ def test_missing_python_exits_three_and_reports_json(runtime, old):
     assert data["errors"] == ["error: " + result.stderr.strip().removeprefix("error: ")]
     plain = run(runtime, "sync-ai-prompts", "--check")
     assert plain.returncode == 3 and plain.stdout == ""
-
-
-@pytest.mark.skipif(PWSH is None, reason="pwsh not installed")
-def test_powershell_wrapper_reports_missing_python_as_json():
-    result = subprocess.run(
-        [PWSH, "-NoProfile", "-File", str(REPO / "scripts/sync-ai-prompts.ps1"), "--json"],
-        cwd=REPO, capture_output=True, text=True, env={**os.environ, "AGENTS_PYTHON": str(REPO / "no-such-python")},
-    )
-    assert result.returncode == 3
-    data = json.loads(result.stdout)
-    assert data["ok"] is False and data["errors"][0].startswith("error: AGENTS_PYTHON must name")

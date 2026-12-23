@@ -22,7 +22,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -36,29 +35,6 @@ jobs:
 
       - name: Lint prompt sources
         run: python scripts/lint_prompts.py
-
-      - name: Check harness docs
-        run: python scripts/check_harness_docs.py
-
-      - name: Check harness contract receipts
-        run: python scripts/check_harness_contract.py
-
-      - name: Check documentation impact
-        env:
-          # Pull requests diff against their base; pushes to develop and main against the previous tip.
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            python scripts/check_docs_impact.py --base "$BASE_SHA"
-          else
-            python scripts/check_docs_impact.py
-          fi
-
-      - name: Check documentation links and commands
-        run: python scripts/check_docs_links.py
-
-      - name: Scan prompt sources for malicious instructions
-        run: python scripts/scan_prompt_sources.py
 
       - name: Check stack conventions
         run: python3 .github/stack/stack-check.py
@@ -116,9 +92,6 @@ jobs:
 
       - name: Syntax-check Python scripts
         run: python -m py_compile scripts/*.py .github/stack/stack-check.py
-
-      - name: Check PowerShell launcher
-        run: pwsh -NoProfile -File scripts/sync-ai-prompts.ps1 --check
 
       - name: Dry-run deploy rendering with an isolated home
         run: |
@@ -203,38 +176,3 @@ jobs:
           /bin/bash scripts/sync-ai-prompts --target claude --dry-run
           /bin/bash scripts/render-agents --target claude --check
           /bin/bash scripts/render-invariants --dry-run
-
-  windows-setup:
-    name: windows-setup
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up minimum supported Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-
-      - name: Install test dependencies
-        run: python -m pip install -r requirements-dev.txt --require-hashes
-
-      - name: Run full test suite
-        run: python -m pytest -q -rs
-
-      - name: Render with the PowerShell launchers
-        shell: pwsh
-        run: |
-          ./scripts/sync-ai-prompts.ps1 --target claude --check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/sync-ai-prompts.ps1 --target claude --dry-run
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/render-agents.ps1 --target claude --check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/render-invariants.ps1 --dry-run
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

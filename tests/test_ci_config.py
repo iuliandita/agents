@@ -23,14 +23,6 @@ def test_checkouts_do_not_persist_credentials():
                 assert "persist-credentials: false" in block, f"{workflow.name}:{index + 1}"
 
 
-def test_ci_smoke_tests_powershell_launchers_on_windows():
-    repo = Path(__file__).resolve().parents[1]
-    workflow = (repo / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-
-    assert "runs-on: windows-" in workflow
-    assert "./scripts/sync-ai-prompts.ps1 --target claude --check" in workflow
-
-
 def load_workflow(name):
     import yaml
 
@@ -87,10 +79,15 @@ def test_release_notes_come_from_the_tagged_changelog_section(tmp_path):
     assert "Older." not in text and "Not released yet." not in text and "example.test" not in text
 
 
-def test_release_notes_step_fails_without_a_section_for_the_tag(tmp_path):
-    result, _ = run_release_notes_step(tmp_path, "v9.9.9")
+@pytest.mark.parametrize("changelog,message", [
+    (RELEASE_CHANGELOG, "no dated section for 9.9.9"),
+    ("## [9.9.9]\n\n- Undated.\n", "no dated section for 9.9.9"),
+    ("## [9.9.9] - 2026-10-01\n\n## [9.9.8] - 2026-09-01\n\n- Older.\n", "no notes for 9.9.9"),
+])
+def test_release_notes_step_fails_without_a_dated_section_with_notes(tmp_path, changelog, message):
+    result, _ = run_release_notes_step(tmp_path, "v9.9.9", changelog)
     assert result.returncode == 1
-    assert "no notes for 9.9.9" in result.stdout
+    assert message in result.stdout
 
 
 def test_stack_conventions_step_is_blocking():

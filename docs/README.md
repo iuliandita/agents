@@ -1,7 +1,7 @@
 # Documentation
 
 - [Install, update and recovery](../INSTALL.md)
-- [Documentation impact and release checks](MAINTENANCE.md)
+- [Checks, source lint, and releases](../CONTRIBUTING.md)
 - [Harness receipts and compatibility](harness-contract.md)
 - [Surface behavior](surfaces.md)
-- [Removed harnesses](legacy-harnesses.md)
+- [Removed harnesses and native Windows](legacy-harnesses.md)

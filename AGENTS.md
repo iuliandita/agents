@@ -9,11 +9,6 @@ If `AGENTS.local.md` exists beside this file, read it too. It holds local paths 
 ```sh
 python -m pip install -r requirements-dev.txt
 python scripts/lint_prompts.py
-python scripts/scan_prompt_sources.py
-python scripts/check_harness_docs.py
-python scripts/check_harness_contract.py
-python scripts/check_docs_impact.py
-python scripts/check_docs_links.py
 python -m pytest -q
 bash -n scripts/sync-ai-prompts scripts/render-invariants scripts/render-agents scripts/render-hermes scripts/update scripts/python-runtime.sh
 python -m py_compile scripts/*.py
@@ -26,7 +21,7 @@ lychee --config lychee.toml AGENTS.md CHANGELOG.md CONTRIBUTING.md INSTALL.md RE
 scripts/sync-ai-prompts && scripts/render-agents
 ```
 
-CI also runs actionlint, gitleaks, zizmor, CodeQL, and the macOS and Windows launcher tests. The last line renders into `build/generated/` and `build/agents/`; it never deploys.
+CI also runs actionlint, gitleaks, zizmor, CodeQL, and the macOS setup tests. The last line renders into `build/generated/` and `build/agents/`; it never deploys.
 
 ## Layout
 
@@ -34,7 +29,7 @@ CI also runs actionlint, gitleaks, zizmor, CodeQL, and the macOS and Windows lau
 - `build/` and everything rendered from it are outputs; never hand-edit them. Overlays `prompts/local.md`, `prompts/private.md`, `prompts/private-harnesses.txt`, and `prompts/models.local.json` are gitignored.
 - `scripts/render_prompts.py` holds the harness registry; `scripts/render_agents.py`, `render_invariants.py`, `render_hermes.py`, and `update.py` are the other entry points. Tests are in `tests/`.
 - `.github/stack/canon.json` and `stack-check.py` are the source for the vendored copies in the sibling repos (skills, mods, idstack); see `.github/stack/README.md`.
-- Docs: [README.md](README.md), [INSTALL.md](INSTALL.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/MAINTENANCE.md](docs/MAINTENANCE.md). Adding or removing a harness: [docs/legacy-harnesses.md](docs/legacy-harnesses.md) and [docs/harness-contract.md](docs/harness-contract.md).
+- Docs: [README.md](README.md), [INSTALL.md](INSTALL.md), [CONTRIBUTING.md](CONTRIBUTING.md). Adding or removing a harness: [docs/legacy-harnesses.md](docs/legacy-harnesses.md) and [docs/harness-contract.md](docs/harness-contract.md).
 
 ## Rules
 
@@ -43,8 +38,8 @@ CI also runs actionlint, gitleaks, zizmor, CodeQL, and the macOS and Windows lau
 - No private hosts, domains, IPs, machine paths, or work context in tracked files.
 - Never deploy to global config paths (`--deploy`) unless the user asks, and always pass `--target`.
 - Project-level targets never receive `local.md` or `private.md`.
-- Source changes need a docs-impact receipt: update the docs, then `python scripts/check_docs_impact.py --accept <domain> ...` (see `docs/MAINTENANCE.md`).
-- Keep public prompt fragments anonymized and portable; the leak linter and the injection scan gate them.
+- Update the affected docs in the same PR, or say in it why none change. Breaking changes go in `CHANGELOG.md` with upgrade steps.
+- Keep public prompt fragments anonymized and portable; `lint_prompts.py` gates leaks, hidden Unicode, and network-to-shell commands.
 
 ## For agents
 

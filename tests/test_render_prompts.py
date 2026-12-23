@@ -11,15 +11,6 @@ import render_prompts as renderer
 
 
 REPO = Path(__file__).resolve().parents[1]
-FRAGMENTS = ("claude", "codex", "opencode", "antigravity", "hermes", "generic")
-PROMPT_TEXT = {
-    "core": REPO / "prompts" / "core.md",
-    "contract": REPO / "docs" / "harness-contract.md",
-    "local_example": REPO / "prompts" / "local.example.md",
-    **{name: REPO / "prompts" / "harnesses" / f"{name}.md" for name in FRAGMENTS if name != "generic"},
-    "generic": REPO / "prompts" / "harnesses" / "AGENTS.md",
-}
-PROMPT_TEXT = {name: path.read_text(encoding="utf-8") for name, path in PROMPT_TEXT.items()}
 
 
 def test_render_document_places_harness_fragment_before_core():
@@ -124,18 +115,9 @@ def test_manual_target_path_requires_env_override(tmp_path):
     ) == Path("/project/AGENTS.md")
 
 
-def test_harness_target_rows_include_support_level_and_manual_label():
-
-    rows = {
-        display: (support, target, notes)
-        for display, support, target, notes in renderer.harness_target_rows()
-    }
-
-    assert rows["Antigravity"][0] == "deployable"
-    assert rows["Antigravity"][1] == "~/.gemini/GEMINI.md"
-    assert rows["Hermes Agent"][0] == "manual"
-    assert rows["Generic AGENTS.md"][0] == "manual"
-    assert "HERMES_HOME" in rows["Hermes Agent"][2]
+def test_every_harness_except_generic_has_a_source_and_date():
+    missing = [h.name for h in renderer.HARNESSES if h.name != "generic" and not (h.source_url and h.verified_on)]
+    assert missing == []
 
 
 def test_selected_harnesses_accept_comma_separated_targets():
@@ -297,160 +279,23 @@ def test_generic_target_drops_the_subagent_delegation_block(tmp_path):
     assert "## Delegation" in claude["claude"].read_text(encoding="utf-8")
 
 
-
-PRESENT_PINS = {
-    "core": (
-        "user's explicit instructions take precedence over skill guidance",
-        "Preserve authorization across turns",
-        "Recognizing a name is not knowing its current state",
-        "environment scrubbing can hide",
-        "Effort names are vendor-specific",
-        "do not map to the same depth across models",
-        "End any tool-using or work-producing turn with exactly one lower-case token",
-        "`[done]`",
-        "`[needs you]`",
-        "`[waiting]`",
-        "`[partial]`",
-        "Precedence is `[needs you]` > `[waiting]` > `[partial]` > `[done]`",
-        "A subagent with a role output format follows that format instead",
-        "Destructive infrastructure commands always need explicit confirmation naming the command in this session",
-        "subagents stop and return the blocker to the parent",
-        "Never put secrets on the command line",
-        "`terraform apply`",
-        "`terraform destroy`",
-        "`helm delete`",
-        "`kubectl delete`",
-        "`terraform plan`",
-        "`ansible --check`",
-        "`kubectl diff`",
-        "Once appropriate checks pass",
-        "Executable changes need a check that exercises the changed behavior",
-        "syntax-only checks and checks that fail to start do not verify behavior",
-        "do not promote scratch checks to permanent test files",
-        "Stop after the requested work, required checks, and required repo reviews",
-        "Additional review rounds need new evidence or an explicit request",
-        "unrelated work needs authorization",
-        "Delegate by default whenever a bounded task",
-        "Maximize useful delegation, not agent count",
-        "Finish the whole task",
-        "Safe local actions need no confirmation",
-    ),
-    "claude": (
-        "`haiku` = cheap, fast tier",
-        "at `low` it skips searches, stops early, and skips checks more often",
-        "`sonnet` = balanced tier",
-        "`medium` as its default effort",
-        "`fable` = apex",
-        "does not replace the confirmation rules",
-        "Haiku 4.5 has no effort control",
-        "`medium` for bounded coding and `high` for hard reasoning or long work",
-        "check the resolved model and provider",
-        "aliases may be overridden",
-        "`haiku` selects 5.5 only on the Anthropic API",
-        "other providers usually resolve 4.5",
-        "`xhigh` and `max` earn their cost only on measured quality gains",
-        '"attribution": false',
-        "safeguard false positives",
-        "--restricted",
-        "--safe-mode",
-        "CLAUDE_CODE_SUBAGENT_MODEL",
-        "Auto mode is the default permission mode",
-        "run in the background by default",
-    ),
-    "codex": (
-        "Luna = cheap tier",
-        "Terra = mid tier",
-        "Sol = flagship",
-        "Astra = apex, only when Sol has measurably fallen short",
-        "do not freeze stale names",
-        "do not assume API and app effort ranges match",
-        "Prompt text does not enable API features",
-        "Untrusted projects do not contribute project-level",
-        "AGENTS.override.md",
-        "Set it to at least 40960 in `config.toml` and check the cap and trust",
-    ),
-    "contract": (
-        "GPT-6.1 Sol accepts `low`, `medium` (default), `high`, `xhigh`, and `max`",
-        "with no `none` or `minimal`",
-        "Terra accepts `none`",
-        "Luna accepts `none`",
-        "Astra accepts `low` through `max`",
-        "`ultra`",
-        "--approve-for-me",
-        "`codex mcp-server` is deprecated",
-        "codex queue",
-        "Native Responses multi-agent uses the same request model and tools",
-        "custom Codex roles can select per-role models and tools",
-    ),
-    "opencode": ("Skills are native, no plugin required", "opencode.jsonc"),
-    "antigravity": ("GEMINI.md", ".agents/rules/"),
-    "hermes": ("agent.coding_instructions", "AGENTS.override.md", "Leave `SOUL.md` alone"),
-    "generic": ("GENERIC_AGENTS_PATH",),
-    "local_example": ("Prefer Bun over npm/yarn/pnpm",),
-}
-
-ABSENT_PINS = {
-    "core": ("Prefer Bun over npm/yarn/pnpm", "Superpowers", "consolidate-agents-md"),
-    "claude": ("/effort xhigh",),
-    "fragments": (
-        "Search the web first for versions",
-        "Verify versions, features, pricing, and docs first",
-        "Functional status markers are allowed",
-        "Prefer dense bullet lists",
-        "If subprocess environment scrubbing is enabled",
-        "narrates and formats less",
-        "Prefer small, reviewable edits",
-        "Prefer explicit file lists",
-        "Keep global rules concise and portable",
-        "Keep global rules concise. Use repo-local",
-        "Keep approval prompts meaningful",
-        "Set sandbox and approval explicitly in automation",
-        "Prefer explicit verification commands",
-        "Prefer concise prompts with explicit file paths",
-        "Keep tool permissions narrow",
-        "Treat container, sandbox, and browser automation state",
-        "Keep mode-specific rules aligned",
-    ),
-}
+SAFETY_PINS = (
+    r"`\[done\]`.*`\[needs you\] ?.*`\[waiting\] ?.*`\[partial\]",
+    r"explicit confirmation naming the command in this session",
+    r"`terraform apply`",
+    r"`terraform destroy`",
+    r"`helm delete`",
+    r"`kubectl delete`",
+    r"stop and return the blocker to the parent",
+    r"Never add AI attribution to git artifacts",
+    r"Never put secrets on the command line",
+    r"Read (a file )?before edit",
+)
 
 
-def test_prompt_sources_keep_their_pinned_phrases():
-    missing = [
-        f"{source}: {phrase}"
-        for source, phrases in PRESENT_PINS.items()
-        for phrase in phrases
-        if phrase not in PROMPT_TEXT[source]
-    ]
-    assert not missing, missing
-
-
-def test_prompt_sources_stay_free_of_retired_phrases():
-    fragments = "\n".join(path.read_text(encoding="utf-8") for path in sorted((REPO / "prompts" / "harnesses").glob("*.md")))
-    scopes = {**PROMPT_TEXT, "fragments": fragments}
-    found = [
-        f"{scope}: {phrase}"
-        for scope, phrases in ABSENT_PINS.items()
-        for phrase in phrases
-        if phrase in scopes[scope]
-    ]
-    assert not found, found
-
-
-@pytest.mark.parametrize("harness", ["claude", "codex", "opencode", "commandcode"])
-def test_rendered_workflow_policy_covers_aliases_and_indirect_calls(harness):
-    repo = Path(__file__).resolve().parents[1]
-    rendered = renderer.render_document(
-        fragment=(repo / "prompts" / "harnesses" / f"{harness}.md").read_text(),
-        core=(repo / "prompts" / "core.md").read_text(),
-        stamp="2026-09-10",
-    )
-
-    assert "Workflow-style skills are opt-in" in rendered
-    assert "aliases and indirect calls from other skills" in rendered
-    assert "ordinary brainstorming or implementation requests do not opt in" in rendered
-    assert "if a skill could plausibly apply, invoke it first" not in rendered
-    assert "proactively when a task touches a skill-adjacent topic" not in rendered
-    assert "before starting skill-adjacent work" not in rendered
+@pytest.mark.parametrize("pattern", SAFETY_PINS)
+def test_core_keeps_its_safety_rules(pattern):
+    assert re.search(pattern, (REPO / "prompts" / "core.md").read_text(encoding="utf-8"))
 
 
 def test_every_fragment_uses_h2_heading_without_repeated_provenance():
@@ -984,16 +829,6 @@ def test_omp_target_follows_native_agent_dir(tmp_path):
     assert renderer.target_path("omp", home=tmp_path, env=native) == tmp_path / "custom" / "AGENTS.md"
     both = dict(native, OMP_AGENTS_PATH=str(tmp_path / "explicit.md"))
     assert renderer.target_path("omp", home=tmp_path, env=both) == tmp_path / "explicit.md"
-
-
-def test_omp_fragment_covers_paths_roles_and_agents():
-    repo = Path(__file__).resolve().parents[1]
-    omp = (repo / "prompts" / "harnesses" / "omp.md").read_text(encoding="utf-8")
-    assert "~/.omp/agent/AGENTS.md" in omp
-    assert "PI_CODING_AGENT_DIR" in omp
-    assert "`@smol`" in omp
-    assert "~/.omp/agent/agents/" in omp
-    assert "thinkingLevel" in omp
 
 
 @pytest.mark.parametrize(

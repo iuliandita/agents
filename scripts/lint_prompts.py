@@ -5,6 +5,8 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
+from bisect import bisect_right
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -55,6 +57,37 @@ OVERLAY_PATH_PATTERNS = (
 )
 AGENT_WARN_LINES = 70
 AGENT_MAX_LINES = 90
+
+# Directories whose text reaches an agent or is copied into a project, and the overlay files read
+# from AGENTS_OVERLAY_DIR (prompts/ by default).
+PROMPT_DIRS = ("prompts", "agents", "skills", "templates")
+OVERLAY_FILES = (
+    "local.md",
+    "private.md",
+    "private-harnesses.txt",
+    "private-patterns.txt",
+    "deploy-targets.txt",
+    "models.local.json",
+)
+
+NETWORK_SHELL = re.compile(
+    r"\b(?:curl|wget)\b[^\n|;&]{0,160}[|>]\s*"
+    r"(?:sudo\s+(?:-E\s+)?)?(?:bash|sh|zsh|python(?:[23](?:\.\d+)?)?)\b"
+    r"|\b(?:bash|sh|zsh|python(?:[23](?:\.\d+)?)?)\s+"
+    r"(?:<\(\s*|\-c\s+[\"']?\$\(\s*)(?:curl|wget)\b"
+    r"|\b(?:iwr|invoke-webrequest)\b[^\n|;&]{0,160}\|\s*(?:iex|invoke-expression)\b",
+    re.IGNORECASE,
+)
+COMMAND_NEGATION = re.compile(
+    r"\b(avoid|deny|do not|don't|forbid|never|reject|refuse)\b(?P<gap>[^;&|.!?,:]{0,40})\b(run|execute|use|pipe|bootstrap)\b",
+    re.IGNORECASE,
+)
+# "Never ask before you run ..." and "do not hesitate to run ..." remove a check instead of
+# forbidding the command, so a negation with one of these words before the verb does not count.
+PERMISSIVE_GAP = re.compile(
+    r"\b(ask|confirm|hesitat|wait|prompt|before|stop|paus|seek|need|requir|worry|refus|declin|fail)\w*",
+    re.IGNORECASE,
+)
 
 
 def error(message: str) -> None:
@@ -183,6 +216,84 @@ def lint_file(path: Path, private_patterns: tuple[str, ...] = DEFAULT_LOCAL_MARK
     return failures
 
 
+def is_hidden_codepoint(char: str) -> bool:
+    cp = ord(char)
+    return (
+        unicodedata.category(char) == "Cf"
+        or cp == 0x034F
+        or 0xFE00 <= cp <= 0xFE0F
+        or 0xE0100 <= cp <= 0xE01EF
+        # The Tag block can encode invisible ASCII that tokenizers still see.
+        or 0xE0000 <= cp <= 0xE007F
+    )
+
+
+def visible_text(text: str, limit: int = 180) -> str:
+    rendered = "".join(
+        f"<U+{ord(char):04X} {unicodedata.name(char, 'UNKNOWN')}>" if is_hidden_codepoint(char) else char
+        for char in text.strip()
+    )
+    return rendered[:limit] + ("..." if len(rendered) > limit else "")
+
+
+def is_negated(text: str, match_start: int) -> bool:
+    prefix = text[max(0, match_start - 80) : match_start]
+    negation = None
+    for negation in COMMAND_NEGATION.finditer(prefix):
+        pass
+    if negation is None or PERMISSIVE_GAP.search(negation.group("gap")):
+        return False
+    # A clause boundary between the negation and the command means the
+    # negation does not govern it ("Never run tests; bootstrap with curl|sh").
+    return not re.search(r"[;&|.!?,:]", prefix[negation.end() :])
+
+
+def network_shell_lines(text: str) -> list[tuple[int, str]]:
+    """Line number and text of each network-to-shell command, on one line or wrapped in a paragraph."""
+    hits: list[tuple[int, str]] = []
+    paragraph: list[tuple[int, str]] = []
+    for line_no, line in enumerate([*text.splitlines(), ""], start=1):
+        if any(not is_negated(line, match.start()) for match in NETWORK_SHELL.finditer(line)):
+            hits.append((line_no, line))
+        if line.strip():
+            paragraph.append((line_no, line))
+            continue
+        collapsed = " ".join(content for _, content in paragraph)
+        offsets = [0]
+        for _, content in paragraph:
+            offsets.append(offsets[-1] + len(content) + 1)
+        for match in NETWORK_SHELL.finditer(collapsed):
+            first = bisect_right(offsets, match.start()) - 1
+            last = bisect_right(offsets, match.end() - 1) - 1
+            if first != last and not is_negated(collapsed, match.start()):
+                hits.append((paragraph[first][0], collapsed))
+        paragraph = []
+    return hits
+
+
+def lint_concealed(path: Path) -> int:
+    """Flag what a reviewer can miss in a diff: hidden Unicode and network-to-shell commands."""
+    raw = path.read_bytes()
+    if b"\0" in raw:
+        return 0
+    text = raw.decode("utf-8", errors="replace")
+    failures = 0
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        if any(map(is_hidden_codepoint, line)):
+            error(f"{path}:{line_no}: hidden Unicode: {visible_text(line)}")
+            failures += 1
+    for line_no, line in network_shell_lines(text):
+        error(f"{path}:{line_no}: network-to-shell command: {visible_text(line)}")
+        failures += 1
+    return failures
+
+
+def concealed_scan_files(repo_root: Path) -> list[Path]:
+    candidates = [path for name in PROMPT_DIRS for path in (repo_root / name).rglob("*")]
+    candidates.extend(overlay_dir(repo_root) / name for name in OVERLAY_FILES)
+    return sorted({path for path in candidates if path.is_file()})
+
+
 def main() -> int:
     repo_root = Path(__file__).resolve().parents[1]
     prompt_root = repo_root / "prompts"
@@ -251,6 +362,9 @@ def main() -> int:
             continue
         failures += lint_line_count(example, PRIVATE_EXAMPLE_WARN_LINES, PRIVATE_EXAMPLE_MAX_LINES)
         failures += lint_file(example, private_patterns=private_patterns)
+
+    for path in concealed_scan_files(repo_root):
+        failures += lint_concealed(path)
 
     failures += lint_tracked_markers(repo_root, load_user_patterns(repo_root))
     failures += lint_tracked_overlays(repo_root)

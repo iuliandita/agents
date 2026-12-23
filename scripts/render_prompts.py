@@ -190,7 +190,6 @@ class Harness(NamedTuple):
     target_template: str | None
     env_var: str
     support_level: str = DEPLOYABLE
-    notes: str = ""
     source_url: str = ""
     verified_on: str = ""
     confidence: str = "high"
@@ -211,7 +210,6 @@ HARNESSES: tuple[Harness, ...] = (
         "CLAUDE.md",
         "{home}/.claude/CLAUDE.md",
         "CLAUDE_AGENTS_PATH",
-        notes="",
         source_url="https://code.claude.com/docs/en/memory",
         verified_on="2026-09-17",
         native_env_var="CLAUDE_CONFIG_DIR",
@@ -224,7 +222,6 @@ HARNESSES: tuple[Harness, ...] = (
         "AGENTS.md",
         "{home}/.codex/AGENTS.md",
         "CODEX_AGENTS_PATH",
-        notes="Global path follows $CODEX_HOME (default ~/.codex); set CODEX_AGENTS_PATH when CODEX_HOME is customized.",
         source_url="https://developers.openai.com/codex/agent-configuration/agents-md",
         verified_on="2026-09-17",
         # Codex reads the global file and project AGENTS.md under one `project_doc_max_bytes` cap
@@ -241,7 +238,6 @@ HARNESSES: tuple[Harness, ...] = (
         "AGENTS.md",
         "{home}/.config/opencode/AGENTS.md",
         "OPENCODE_AGENTS_PATH",
-        notes="Same home-relative path on macOS; on Windows run under WSL or use %USERPROFILE%\\.config\\opencode.",
         source_url="https://opencode.ai/docs/rules/",
         verified_on="2026-09-17",
         native_env_var="OPENCODE_CONFIG_DIR",
@@ -254,7 +250,6 @@ HARNESSES: tuple[Harness, ...] = (
         "AGENTS.md",
         "{home}/.commandcode/AGENTS.md",
         "COMMANDCODE_AGENTS_PATH",
-        notes="",
         source_url="https://commandcode.ai/docs/memory",
         verified_on="2026-09-17",
         confidence="medium",
@@ -266,7 +261,6 @@ HARNESSES: tuple[Harness, ...] = (
         "GEMINI.md",
         "{home}/.gemini/GEMINI.md",
         "ANTIGRAVITY_AGENTS_PATH",
-        notes="Desktop, IDE, and CLI share ~/.gemini/GEMINI.md; workspace rules live in .agents/rules/ (12k char cap per file).",
         source_url="https://antigravity.google/docs/rules-workflows/",
         verified_on="2026-09-17",
     ),
@@ -277,7 +271,6 @@ HARNESSES: tuple[Harness, ...] = (
         "AGENTS.md",
         "{home}/.omp/agent/AGENTS.md",
         "OMP_AGENTS_PATH",
-        notes="Global path follows PI_CODING_AGENT_DIR (default ~/.omp/agent); named profiles use ~/.omp/profiles/<name>/agent.",
         source_url="https://omp.sh",
         verified_on="2026-09-24",
         native_env_var="PI_CODING_AGENT_DIR",
@@ -291,7 +284,6 @@ HARNESSES: tuple[Harness, ...] = (
         None,
         "HERMES_AGENTS_PATH",
         MANUAL,
-        "Global rules merge into agent.coding_instructions in $HERMES_HOME/config.yaml; project rules deploy to HERMES.md or AGENTS.override.md via HERMES_AGENTS_PATH.",
         source_url="https://hermes-agent.nousresearch.com/docs/user-guide/features/context-files",
         verified_on="2026-09-17",
     ),
@@ -303,7 +295,6 @@ HARNESSES: tuple[Harness, ...] = (
         None,
         "GENERIC_AGENTS_PATH",
         MANUAL,
-        "Project-level AGENTS.md for tools with no verified global rules path; deploy with GENERIC_AGENTS_PATH pointing at a project file.",
         source_url="",
         verified_on="2026-09-17",
         confidence="n/a",
@@ -324,21 +315,10 @@ def harness_names() -> list[str]:
     return [harness.name for harness in HARNESSES]
 
 
-def harness_display_names() -> list[str]:
-    return [harness.display for harness in HARNESSES]
-
-
 def default_target_label(harness: Harness, home: str = "~") -> str:
     if harness.target_template is None:
         return f"manual override via {harness.env_var}"
     return harness.target_template.format(home=home)
-
-
-def harness_target_rows(home: str = "~") -> list[tuple[str, str, str, str]]:
-    rows: list[tuple[str, str, str, str]] = []
-    for harness in HARNESSES:
-        rows.append((harness.display, harness.support_level, default_target_label(harness, home), harness.notes))
-    return rows
 
 
 def selected_names(selected: list[str] | None, supported: list[str], label: str = "harness") -> list[str]:
