@@ -35,4 +35,4 @@ Feature and fix PRs target `develop` and are squash-merged. The version bump fol
 
 1. On `develop`, move the `Unreleased` changelog entries under a new `## [X.Y.Z] - YYYY-MM-DD` heading, by PR. The version lives only in the changelog and the tag.
 2. Open a PR from `develop` to `main` and merge it with a merge commit, never a squash, so every `develop` commit stays in `main`'s history and the next release PR carries only new work.
-3. Tag the merge on `main` as `v<version>` and push the tag. The release workflow checks the tag is on `main`, runs the docs-impact guard from the previous tag, and publishes the release.
+3. Tag the merge on `main` as `v<version>` and push the tag. The release workflow checks the tag is on `main`, waits up to 40 minutes for the CI and Security runs of the tagged commit to succeed, runs the docs-impact guard from the previous tag, and publishes the release.
