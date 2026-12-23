@@ -870,6 +870,7 @@ class RetiredHook:
     script: Path
     settings: Path
     settings_text: str | None  # None when no settings entry runs the script
+    still_used: bool  # another entry names the script in a form we do not edit
 
 
 def hook_paths(harness: str) -> tuple[Path, Path]:
@@ -895,11 +896,11 @@ def runs_script(hook: dict, script: Path) -> bool:
     return len(parts) == 1 and Path(os.path.expanduser(os.path.expandvars(parts[0]))) == script
 
 
-def settings_without_hook(harness: str, script: Path, settings: Path) -> str | None:
-    """Settings text without the entries that run script; None when there are none."""
+def settings_without_hook(harness: str, script: Path, settings: Path) -> tuple[str | None, bool]:
+    """Settings text without the entries that run script (None when unchanged), and whether others still name it."""
     text = settings.read_text(encoding="utf-8") if settings.exists() else ""
     if not text.strip():
-        return None
+        return None, False
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
@@ -936,9 +937,14 @@ def settings_without_hook(harness: str, script: Path, settings: Path) -> str | N
         if not hooks:
             del data[section]
     updated = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    if script.name in updated:
-        print(f"warning: {settings} still names {script.name} in another entry; remove it by hand", file=sys.stderr)
-    return updated if changed else None
+    still_used = script.name in updated
+    if still_used:
+        print(
+            f"warning: {settings} still names {script.name} in another entry; keeping the script. "
+            "Remove that entry and rerun",
+            file=sys.stderr,
+        )
+    return updated if changed else None, still_used
 
 
 def plan_hook_removal(harness: str, hooks_dir: Path, settings: Path) -> RetiredHook | None:
@@ -953,7 +959,7 @@ def plan_hook_removal(harness: str, hooks_dir: Path, settings: Path) -> RetiredH
         require_unlinked_path(path)
     if settings.exists() and not settings.is_file():
         raise SystemExit(f"error: {settings} is not a file; refusing to change it")
-    return RetiredHook(script, settings, settings_without_hook(harness, script, settings))
+    return RetiredHook(script, settings, *settings_without_hook(harness, script, settings))
 
 
 def retire_hook(harness: str, plan: RetiredHook, backup_dir: Path, dry_run: bool) -> None:
@@ -964,6 +970,8 @@ def retire_hook(harness: str, plan: RetiredHook, backup_dir: Path, dry_run: bool
             atomic_write(plan.settings, plan.settings_text)
         print(f"{'would remove' if dry_run else 'removed'} {harness} hook entry: {plan.settings}")
         json_record(harness=harness, action=f"{'would-remove' if dry_run else 'removed'}-hook-entry", path=str(plan.settings))
+    if plan.still_used:
+        return
     if not dry_run:
         backup_existing(plan.script, backup_dir)
         plan.script.unlink()

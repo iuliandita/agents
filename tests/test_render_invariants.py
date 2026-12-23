@@ -90,8 +90,8 @@ def test_entry_naming_the_script_another_way_is_kept_with_a_warning(installed):
     data["other"] = [wrapped]
     installed.settings.write_text(json.dumps(data), encoding="utf-8")
     code, result, actions = run("render_agents.py", installed, "--deploy")
-    assert code == 0 and actions == ["removed-hook"]
-    assert "remove it by hand" in result["warnings"][0]
+    assert code == 0 and actions == [] and installed.script.exists()
+    assert "keeping the script" in result["warnings"][0]
     assert json.loads(installed.settings.read_text(encoding="utf-8")) == data
 
 
