@@ -2,10 +2,8 @@
 
 ## Prerequisites
 
-Use Git, Python 3.11+, and Bash. GitHub CLI (`gh`) is not required to clone,
-render, or deploy. Clone the stable channel over HTTPS, then run commands from the
-checkout root. `main` is the stable channel and `develop`, the repository default,
-is the nightly; use `-b develop` for the nightly:
+You need Git, Python 3.11+, and Bash. `main` is the stable channel. `develop`, the repository default, is
+the nightly; clone it with `-b develop`.
 
 ```sh
 git clone -b main https://github.com/iuliandita/agents.git
@@ -15,47 +13,28 @@ python3 -m venv .venv
 . .venv/bin/activate
 ```
 
-Check the version before creating the environment. On macOS, `python3` may resolve
-to an older system interpreter even when a newer Homebrew Python is installed.
-If you use Homebrew, install Python if needed with `brew install python`, then
-select it explicitly when creating the environment:
+On macOS, `python3` may be an older system interpreter. With Homebrew Python (`brew install python`),
+name it when you create the environment:
 
 ```sh
-"$(brew --prefix python)/bin/python3" --version
 "$(brew --prefix python)/bin/python3" -m venv .venv
 . .venv/bin/activate
 ```
 
-This avoids hardcoding Apple Silicon or Intel installation paths. See
-[Homebrew's Python guidance](https://docs.brew.sh/Homebrew-and-Python) and
-[Python virtual environments](https://docs.python.org/3/library/venv.html).
-Do not install packages into the system Python or create a global `python` alias.
-
-All rendering and deploy tooling, including the workflow installer, uses only
-the Python standard library. Install the development dependencies to run the
-checks (pytest, plus PyYAML for tests that parse rendered YAML):
+Rendering and deploying use only the standard library. The test suite needs more:
 
 ```sh
 python -m pip install -r requirements-dev.txt
 ```
 
-The `.venv/` directory is gitignored. The full test suite uses the CI Python
-version recorded in [ci.yml](.github/workflows/ci.yml).
-
-The shell launchers select `AGENTS_PYTHON` when set, then the checkout's
-`.venv/bin/python`, then `python`, then `python3` on PATH. They reject Python
-versions below 3.11 with setup guidance. Unsupported PATH candidates are skipped;
-an invalid explicit override or checkout environment fails without fallback. Activation is optional for these
-launchers; use it for the direct `python` commands in this guide. To use an
-environment elsewhere, supply its executable path, not a shell command:
+The shell launchers use `AGENTS_PYTHON` when set, then `.venv/bin/python` in the checkout, then `python` and
+`python3` on PATH. A broken `AGENTS_PYTHON` or `.venv` is an error, not a fallback. You need to activate the
+environment only for the direct `python` commands in this guide. To use an environment elsewhere, give the
+path of its executable:
 
 ```sh
 AGENTS_PYTHON="$HOME/my environments/agents/bin/python" scripts/sync-ai-prompts --target claude --dry-run
 ```
-
-If `python` is not found, activate the environment or use the shell launcher.
-The workflow installer needs no third-party packages; a missing `import yaml`
-now affects only the test suite, not installation.
 
 ## Windows
 
@@ -65,409 +44,320 @@ install, so run the coding agent in WSL too.
 
 ## Components
 
-Each component deploys separately. `scripts/update` runs the prompt, Hermes, and subagent deploys in order for the harnesses in `prompts/deploy-targets.txt`; the consolidation skill and project files stay manual:
+`scripts/update` runs the first three deploys for the harnesses in `prompts/deploy-targets.txt`. The rest is
+manual.
 
 | Component | Command | Details |
 |---|---|---|
-| Everything for saved targets | `scripts/update` | [Agent-driven setup](#agent-driven-setup) |
-| Global prompts | `scripts/sync-ai-prompts` | [Render and deploy](#render) |
-| Subagent definitions | `scripts/render-agents` | [Agent targets](#agent-targets) |
-| Removal of the v6 per-turn hook | `scripts/render-invariants` | [Invariants](README.md#invariants-reinforcement) |
-| Consolidation skill | `python scripts/install_workflow.py` | [Workflow installation](#context-consolidation-workflow) |
-| Shared/local project files | Manual opt-in | [Project instructions](#project-instructions-shared-or-private) |
+| Global rules files | `scripts/sync-ai-prompts` | [Global rules](#global-rules) |
+| Hermes global rules | `scripts/render-hermes` | [Hermes](#hermes-global-rules) |
+| Subagent roles | `scripts/render-agents` | [Subagent roles](#subagent-roles) |
+| Removal of the v6 per-turn hooks | `scripts/render-invariants` | [Upgrade to v7](#upgrade-to-v7) |
+| Consolidation skill | `python scripts/install_workflow.py` | [Consolidation workflow](#context-consolidation-workflow) |
+| Project instruction files | copy the templates | [Project instructions](#project-instructions-shared-or-private) |
 
 ## Agent-Driven Setup
 
 This runbook is for a coding agent setting the repo up on its user's machine. Run each step, check its
 result, and stop on any failure. Steps marked **ask** need the user's answer; do not guess them.
 
-1. **Clone** with git (not a zip download; updates use `git pull --ff-only`) to a stable location, for
-   example `git clone -b main https://github.com/iuliandita/agents.git ~/code/agents`, then `cd` into it.
-   Use `-b develop` only if the user asks for the nightly channel. Updates follow the checked-out branch,
-   so a `main` clone stays on stable releases. Check: `git status` shows a clean `main`.
+1. **Clone** with git, not a zip download, to a stable location, for example
+   `git clone -b main https://github.com/iuliandita/agents.git ~/code/agents`, then `cd` into it. Use
+   `-b develop` only if the user asks for the nightly channel; updates follow the checked-out branch.
+   Check: `git status` shows a clean `main`.
 2. **Python**: follow [Prerequisites](#prerequisites). Check: `python3 --version` is 3.11 or newer.
-   Rendering and deploying need only the standard library.
-3. **Detect** installed harnesses: `scripts/update --detect`. It prints one supported harness per line with the evidence found (a binary on PATH, or the
-   config home this repo would deploy to, including customized homes such as `CODEX_HOME`). A harness it
-   misses can still be listed by hand in the next step.
-4. **ask** which harnesses to manage, then write them to `prompts/deploy-targets.txt`, one per line
-   (gitignored). Show the user where each will be written and get a yes before going on:
-   `scripts/sync-ai-prompts --list-targets` (rules files) and `scripts/render-agents --list-targets`
-   (subagent dirs). Customized homes (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`,
-   `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE`, `HERMES_HOME`,
-   `HERMES_CONFIG_PATH`) are honored when they are set in this shell.
-   Hermes is different: its global rules merge into `agent.coding_instructions` in `$HERMES_HOME/config.yaml`
-   (default `~/.hermes/config.yaml`),
-   shown by `scripts/render-hermes --dry-run`; ignore the `HERMES.md`
-   project-file line in `--list-targets`. Every other target is one rules file plus four subagent files.
-5. **Optional overlays** (see [Local and private overlays](README.md#local-and-private-overlays)): copy
-   `prompts/local.example.md` to `prompts/local.md` for preferences that are safe with any model provider.
-   **ask** before creating `prompts/private.md` or `prompts/private-harnesses.txt`: which harnesses may
-   receive hosts, identities, and paths depends on the model provider behind each one, which only the
-   user knows. Never write `all` without the user saying so, and check that `AGENTS_PRIVATE_HARNESSES` is
-   not already set in the environment, since it overrides the file. If the user will edit or contribute
-   to the repo, offer to list their private hosts and names in `prompts/private-patterns.txt` so lint
-   catches them in any tracked file.
-6. **Preview**: `scripts/update --no-pull --dry-run`. It prints the effective overlay trust (`private
-   overlay: sent to ...` and where the list came from), then every file it would write. Check: it ends with
-   `update complete` and names only the confirmed targets. **ask** before continuing if any line says
-   `would replace unmanaged`: that is content the user wrote (their own `CLAUDE.md`, `reviewer.md`, or
-   Hermes `coding_instructions`), which deploy replaces after backing it up.
-7. **Deploy**: `scripts/update --no-pull`.
-   Existing files are backed up to `.backups/` first. Check: it
-   ends with `update complete`; its last steps are `--verify` (every role file present) and `--status`
-   (managed global rules files in sync, excluding the Hermes YAML merge).
-8. **Schedule** a daily run. **ask** which scheduler, what time (local timezone), and how failures should
-   reach the user (log file, syslog/journal, or mail); default to the platform's native scheduler, 06:30,
-   and the scheduler's own failure log if they have no preference. `scripts/update` pulls fast-forward only, never prompts (git runs
-   non-interactively with a timeout), refuses to run over local tracked edits or alongside another run, and
-   exits non-zero on any failure. Before pulling, it requires `main` or `develop` with a configured
-   upstream; feature branches and detached HEAD exit 1 before any render or deploy step. Set
-   `AGENTS_UPDATE_BRANCHES=main` (stable) or `AGENTS_UPDATE_BRANCHES=develop` (nightly) to narrow the
-   allow-list. It accepts a comma-separated subset of `main,develop`; other names never add branches,
-   and an empty value allows none. `--no-pull` skips these checks and prints a `note:` that the checkout
-   is deployed as is, including in dry runs. Use a dedicated clean clone on the chosen branch for
-   scheduled updates so feature work cannot interrupt the schedule.
-   Schedulers start with a minimal environment: copy into the job every
-   variable the setup relied on (`AGENTS_PYTHON`, customized homes from step 4, `*_AGENTS_PATH` or
-   `*_AGENTS_DIR` overrides, `AGENTS_PRIVATE_HARNESSES`, `AGENTS_UPDATE_BRANCHES`, and hook paths).
-   Include `PI_CONFIG_DIR`, `PI_PROFILE`, and `HERMES_CONFIG_PATH` when used;
-   see [Environment variables](#environment-variables). Replace `<checkout>` with the real absolute path.
+3. **Detect** installed harnesses: `scripts/update --detect`. It prints one harness per line with the evidence:
+   a binary on PATH or an existing config home. A harness it misses can still be listed in the next step.
+4. **ask** which harnesses to manage. Show where each one is written and get a yes:
+   `scripts/sync-ai-prompts --list-targets` (rules files) and `scripts/render-agents --list-targets` (role
+   directories). For Hermes, use `scripts/render-hermes --dry-run` and ignore its line in the first list.
+   Customized homes are honored when their [variables](#environment-variables) are set in this shell. Then
+   write the names to `prompts/deploy-targets.txt` (gitignored), one per line.
+5. **Optional overlays** (see [Overlays](#overlays)): copy `prompts/local.example.md` to `prompts/local.md`
+   for preferences that are safe with any model provider. **ask** before creating `prompts/private.md` or
+   `prompts/private-harnesses.txt`: only the user knows which provider is behind each harness. Never write
+   `all` without the user saying so. Check that `AGENTS_PRIVATE_HARNESSES` is not already set, since it
+   overrides the file. If the user will edit or contribute to the repo, offer to list their private hosts and
+   names in `prompts/private-patterns.txt`.
+6. **Preview**: `scripts/update --no-pull --dry-run`. It prints who receives the private overlay, then every
+   file it would write. Check: it ends with `update complete` and names only the confirmed targets.
+   **ask** if any line says `would replace unmanaged`. The user wrote that content:
+   - A rules or role file: the deploy refuses to replace it. Move what is worth keeping into an overlay, or
+     rename a role file to keep both. If the user agrees to replace it, deploy that harness once with
+     `scripts/sync-ai-prompts --target <name> --deploy --adopt` or
+     `scripts/render-agents --target <name> --deploy --adopt`.
+   - Hermes `coding_instructions`: the deploy replaces it after a backup, without `--adopt`.
+7. **Deploy**: `scripts/update --no-pull`. Existing files are backed up to `.backups/` first. Check: it ends
+   with `update complete`, after `--verify` (every role file exists) and `--status` (rules files in sync).
+8. **Schedule** a daily run. **ask** which scheduler, what local time, and how failures should reach the user.
+   Default to the platform's native scheduler, 06:30, and its own failure log. Read
+   [Scheduled updates](#scheduled-updates) first. Check: trigger the job once, with
+   `systemctl --user start agents-update.service` or the cron command under `env -i HOME="$HOME" sh -c '...'`,
+   and confirm that it exits 0.
 
-   ```bash
-   # cron (Linux/macOS): daily at 06:30; failures also go to syslog
-   mkdir -p "$HOME/.cache"
-   crontab -l 2>/dev/null | { cat; echo '30 6 * * * cd "<checkout>" && scripts/update >> "$HOME/.cache/agents-update.log" 2>&1 || logger -t agents-update "update failed, see ~/.cache/agents-update.log"'; } | crontab -
-   ```
+Report what was deployed where, the backup location, and when the schedule runs. To change targets later,
+edit `prompts/deploy-targets.txt`; the next run applies it.
 
-   ```ini
-   # systemd user units (Linux): two files, then
-   #   systemctl --user daemon-reload && systemctl --user enable --now agents-update.timer
-   # Failures show in `systemctl --user status agents-update` and `journalctl --user -u agents-update`.
+## Scheduled updates
 
-   # ~/.config/systemd/user/agents-update.service
-   [Service]
-   Type=oneshot
-   WorkingDirectory=<checkout>
-   ExecStart=<checkout>/scripts/update
-   # Environment=CODEX_HOME=/path/if/customized
+`scripts/update` pulls fast-forward only, checks, deploys, and verifies. It never prompts, and it exits
+non-zero on any failure. It refuses to run:
 
-   # ~/.config/systemd/user/agents-update.timer
-   [Timer]
-   OnCalendar=*-*-* 06:30:00
-   Persistent=true
+- with local edits to tracked files, or while another update runs in the same checkout;
+- on a detached HEAD or any branch other than `main` or `develop`, or without an upstream.
 
-   [Install]
-   WantedBy=timers.target
-   ```
+Set `AGENTS_UPDATE_BRANCHES=main` to allow only the stable channel. `--no-pull` skips the branch checks and
+deploys the checkout as it is. Use a separate clean clone for the schedule, so feature work cannot block it.
 
-   Check: trigger the scheduled job itself once (`systemctl --user start agents-update.service`,
-   or the cron command in a minimal shell such as `env -i HOME="$HOME"
-   sh -c '...'`) and confirm it exits 0 and `--status` reports managed global rules in sync.
-   Hermes YAML is excluded from `--status`; inspect its result separately.
+Schedulers start with a minimal environment. Copy every [variable](#environment-variables) your setup relies
+on into the job, and replace `<checkout>` with the absolute path.
 
-Report to the user what was deployed where, the backup location, and when the schedule runs. To change
-targets later, edit `prompts/deploy-targets.txt`; the next run applies it. `AGENTS_DEPLOY_TARGETS` or
-`--targets` override the file for one run.
+```bash
+# cron (Linux/macOS): daily at 06:30; failures also go to syslog
+mkdir -p "$HOME/.cache"
+crontab -l 2>/dev/null | { cat; echo '30 6 * * * cd "<checkout>" && scripts/update >> "$HOME/.cache/agents-update.log" 2>&1 || logger -t agents-update "update failed, see ~/.cache/agents-update.log"'; } | crontab -
+```
 
-## Render
+```ini
+# systemd user units (Linux): two files, then
+#   systemctl --user daemon-reload && systemctl --user enable --now agents-update.timer
+# Failures show in `systemctl --user status agents-update` and `journalctl --user -u agents-update`.
+
+# ~/.config/systemd/user/agents-update.service
+[Service]
+Type=oneshot
+WorkingDirectory=<checkout>
+ExecStart=<checkout>/scripts/update
+# Environment=CODEX_HOME=/path/if/customized
+
+# ~/.config/systemd/user/agents-update.timer
+[Timer]
+OnCalendar=*-*-* 06:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+## Global rules
 
 ```bash
 scripts/sync-ai-prompts
-```
-
-Rendered files go to `build/generated/`. Harnesses that share the same output filename are rendered into per-harness subdirectories.
-
-## Deploy
-
-```bash
+scripts/sync-ai-prompts --list-targets
 scripts/sync-ai-prompts --target claude,codex --dry-run
 scripts/sync-ai-prompts --target claude,codex --deploy
 ```
 
-Existing files are backed up under `.backups/` before replacement. Deploy writes only to harnesses with resolved target paths. Manual harnesses are skipped unless their environment variable points at a project or per-agent operational rules file.
+The first command renders every harness into `build/generated/` and deploys nothing. `--dry-run`
+previews paths, unmanaged files, and skipped targets. Always pass `--target` to a deploy. It is refused when
+two selected harnesses resolve to the same path, when a path goes through a symlink, or when the existing file
+was not written by this repo and `--adopt` is not given.
 
-Real deploys refuse when two selected harnesses resolve to the same path, for example after overriding a path with its `*_AGENTS_PATH` env var. Use `--target` for routine deploys so only the harnesses you use are written.
+`--harness` is an alias of `--target`, and of `--targets` in `scripts/update`. Each takes a comma-separated
+list and can be repeated.
 
-If `prompts/local.md` exists, it is merged into every rendered and deployed file after the shared core. If `prompts/private.md` exists, it follows `local.md`, but only for harnesses listed in `prompts/private-harnesses.txt` (one name per line) or `AGENTS_PRIVATE_HARNESSES` (comma-separated); `all` lists every supported harness, and there is no default. A withheld private overlay prints a notice. Project-level and render-only targets (`generic` and `hermes` through `HERMES_AGENTS_PATH`) never receive either overlay; the global Hermes merge through `scripts/render-hermes` follows the same rules as the other harnesses. Start from `prompts/local.example.md` and `prompts/private.example.md`.
+Two harnesses have size limits, and a render over the limit fails. Trim your overlays if that happens.
 
-## Dry Run
+- Codex: 32 KiB. Codex also reads project files under the same cap (`project_doc_max_bytes`, 32 KiB by
+  default) and cuts the rest silently. Set `project_doc_max_bytes = 40960` in `~/.codex/config.toml`.
+- Antigravity: 24,000 bytes, where Antigravity cuts a rule file.
 
-```bash
-scripts/sync-ai-prompts --dry-run
-```
-
-Dry runs report manual skips and same-path collisions without writing files.
-
-## Target One Harness
-
-```bash
-scripts/sync-ai-prompts --target claude --deploy
-scripts/sync-ai-prompts --target codex,opencode --deploy
-scripts/sync-ai-prompts --target antigravity --deploy
-```
-
-`--harness` is an alias of `--target` in `scripts/sync-ai-prompts` and `scripts/render-agents`, and of `--targets` in `scripts/update`. Each takes a comma-separated list and can be repeated, so `--harness claude --harness codex` equals `--target claude,codex`. The older names keep working.
-
-## Manual Targets
-
-Manual targets render by default, but deploy only with an explicit path:
+Two targets have no default path. They write a project file, so give the path:
 
 ```bash
-HERMES_AGENTS_PATH="$PWD/HERMES.md" scripts/sync-ai-prompts --target hermes --deploy
-GENERIC_AGENTS_PATH="$PWD/AGENTS.md" scripts/sync-ai-prompts --target generic --deploy
+HERMES_AGENTS_PATH="$HOME/my-project/HERMES.md" scripts/sync-ai-prompts --target hermes --deploy
+GENERIC_AGENTS_PATH="$HOME/my-project/AGENTS.md" scripts/sync-ai-prompts --target generic --deploy
 ```
 
-### Hermes Global Rules
+### Overlays
 
-Hermes has no global rules file. Merge the shared core into `agent.coding_instructions` in
-`$HERMES_HOME/config.yaml` (default `~/.hermes/config.yaml`):
+```bash
+cp prompts/local.example.md prompts/local.md
+cp prompts/private.example.md prompts/private.md
+printf '%s\n' claude codex > prompts/private-harnesses.txt
+```
+
+`local.md` follows the shared core in every deployed rules file, and `private.md` follows `local.md`. The
+private overlay goes only to the harnesses in `prompts/private-harnesses.txt` (one per line) or
+`AGENTS_PRIVATE_HARNESSES`; `all` means every harness, and there is no default. An unknown name fails the
+render. Render and deploy print a `note:` when they withhold it.
+
+Neither overlay goes to project files (`generic`, and Hermes through `HERMES_AGENTS_PATH`), or to a target
+that an environment variable places inside a Git worktree. Default global paths keep them, even when your home
+directory is a worktree.
+
+To keep your own names out of a fork or a contribution, copy `prompts/private-patterns.example.txt` to
+`prompts/private-patterns.txt` and replace the placeholders. `python scripts/lint_prompts.py` then fails when a
+tracked file contains one.
+
+### Hermes global rules
+
+Hermes has no global rules file. This merges the rules into `agent.coding_instructions` in
+`$HERMES_HOME/config.yaml`:
 
 ```bash
 scripts/render-hermes --dry-run
 scripts/render-hermes --deploy
 ```
 
-The merge is a comment-preserving line edit and backs the config up first, so unrelated settings and
-comments are kept. It follows the indent the `agent:` block already uses, including quoted keys and
-column-zero comments within the block. Before writing, a standard-library structural check refuses
-duplicate top-level `agent` keys, duplicate direct `coding_instructions` keys, or lost top-level keys;
-no PyYAML installation is needed. Symlinked config files are refused. An inline value such as
-`agent: {model: opus}` cannot be edited line by line, so deploy stops without writing; rewrite it as a
-block mapping and rerun. Override the target with `--path` or `HERMES_CONFIG_PATH`, and the home with
-`HERMES_HOME`. When either environment override resolves inside a Git worktree, both `local.md` and
-`private.md` are withheld with a notice, even for trusted Hermes targets. The default config path
-keeps the normal overlay rules, including when `HOME` is a Git worktree.
+It backs the file up and edits only that entry, so other settings and comments stay. It stops without writing
+on a symlinked file, on duplicate keys, and on an inline value such as `agent: {model: opus}`; rewrite that as a
+block mapping. `--path` selects another config file.
 
-## List Targets
-
-```bash
-scripts/sync-ai-prompts --list-targets
-```
-
-Use this before deploys when checking the current harness names, support levels, and resolved paths.
-
-## Override Paths
-
-Use env vars when a tool's real operational rules path differs from the default:
-
-```bash
-CODEX_AGENTS_PATH="$CODEX_HOME/AGENTS.md" scripts/sync-ai-prompts --target codex --deploy
-OPENCODE_AGENTS_PATH="$HOME/.config/opencode/AGENTS.md" scripts/sync-ai-prompts --target opencode --deploy
-ANTIGRAVITY_AGENTS_PATH="$HOME/.gemini/GEMINI.md" scripts/sync-ai-prompts --target antigravity --deploy
-```
-
-## Environment Variables
-
-Set these in the shell or scheduler that runs the command. Explicit command-line paths take
-precedence over environment defaults where supported.
-
-| Variable | Effect |
-|---|---|
-| `AGENTS_PYTHON` | Python 3.11+ executable for the launchers; a path, not a command with flags. |
-| `AGENTS_DEPLOY_TARGETS` | Comma-separated updater targets; overrides `prompts/deploy-targets.txt`, below `--harness` or `--targets`. |
-| `AGENTS_UPDATE_BRANCHES` | Comma-separated subset of `main,develop` allowed to pull; empty allows none. |
-| `AGENTS_PRIVATE_HARNESSES` | Private-overlay trust list; overrides `prompts/private-harnesses.txt`. |
-| `AGENTS_PRIVATE_PATTERNS` | Additional comma- or newline-separated private markers for the leak linter. |
-| `AGENTS_OVERLAY_DIR` | Directory read for the gitignored overlay files (`local.md`, `private.md`, `private-harnesses.txt`, `private-patterns.txt`, `deploy-targets.txt`, `models.local.json`) instead of `prompts/`; an absolute path. `scripts/lint_prompts.py` scans them there for hidden Unicode and network-to-shell commands. The test suite sets it to an empty directory. |
-| `CLAUDE_AGENTS_PATH`, `CODEX_AGENTS_PATH`, `OPENCODE_AGENTS_PATH`, `COMMANDCODE_AGENTS_PATH` | Override the named harness's rules file. |
-| `ANTIGRAVITY_AGENTS_PATH`, `OMP_AGENTS_PATH`, `HERMES_AGENTS_PATH`, `GENERIC_AGENTS_PATH` | Override the named harness's rules file; Hermes here means project rules. |
-| `CLAUDE_AGENTS_DIR`, `CODEX_AGENTS_DIR`, `OPENCODE_AGENTS_DIR` | Override the named harness's role directory. |
-| `COMMANDCODE_AGENTS_DIR`, `ANTIGRAVITY_AGENTS_DIR`, `OMP_AGENTS_DIR` | Override the named harness's role directory. |
-| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` | Relocate both default rules and role paths; the lookup for Claude's retired hook also follows its config home. |
-| `PI_CONFIG_DIR` | Oh My Pi config root relative to the home directory, default `.omp`. |
-| `OMP_PROFILE`, `PI_PROFILE` | Select the Oh My Pi profile; `OMP_PROFILE` takes precedence, including an empty value. |
-| `PI_CODING_AGENT_DIR` | Relocate Oh My Pi rules when no named profile takes precedence; task-agent discovery follows the profile or home. |
-| `HERMES_HOME` | Hermes home; global config defaults to `config.yaml` inside it. |
-| `HERMES_CONFIG_PATH` | Explicit Hermes global config file; takes precedence over `HERMES_HOME`. |
-| `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH` | Where a deploy looks for the retired v6 hook and the Claude settings file that runs it. |
-| `HOME`, `USERPROFILE` | Platform home resolution and expansion of `~`. |
-| `PATH` | Executable discovery for launchers and updater detection. |
-| `GIT_SSH_COMMAND` | SSH command for updater pulls; default `ssh -o BatchMode=yes`. |
-
-## Default Targets
-
-`scripts/sync-ai-prompts --list-targets` prints every harness with its support level and resolved path.
-Harnesses marked `manual` have no default path and need `HERMES_AGENTS_PATH` or `GENERIC_AGENTS_PATH`.
-[docs/harness-contract.md](docs/harness-contract.md) has the source and precedence rules for each path.
-
-Codex reads the global `AGENTS.md` and project `AGENTS.md` files under one combined cap
-(`project_doc_max_bytes`, 32 KiB by default). The rendered file is held to 32 KiB, so set
-`project_doc_max_bytes = 40960` in `~/.codex/config.toml` or project instructions get truncated.
-The Antigravity file is held to 24,000 bytes, where Antigravity cuts a rule file.
-
-## Agent Targets
-
-Select only the harnesses you use. Prompt deployment does not deploy these definitions:
+## Subagent roles
 
 ```bash
 scripts/render-agents --target claude,codex --dry-run
 scripts/render-agents --target claude,codex --deploy
+scripts/render-agents --target claude,codex --verify
 ```
 
-Deployment writes one file per agent into these directories. Override with the environment variable when a harness home is customized.
+`--list-targets` prints the directory and override variable for each harness. A deploy also removes stale role
+files that carry this repo's marker, and the [v6 hooks](#upgrade-to-v7). Hand-written agents with other names
+are left alone. Hermes has no role files; delegation is configured under `delegation:` in its `config.yaml`.
 
-| Harness | Directory | Override |
-|---|---|---|
-| Claude Code | `~/.claude/agents/` | `CLAUDE_AGENTS_DIR` |
-| OpenAI Codex | `~/.codex/agents/` | `CODEX_AGENTS_DIR` |
-| OpenCode | `~/.config/opencode/agents/` | `OPENCODE_AGENTS_DIR` |
-| Command Code | `~/.commandcode/agents/` | `COMMANDCODE_AGENTS_DIR` |
-| Antigravity | `~/.gemini/config/agents/` | `ANTIGRAVITY_AGENTS_DIR` |
-| Oh My Pi | `~/.omp/agent/agents/` | `OMP_AGENTS_DIR` |
+### Models and effort
 
-Oh My Pi reads task agents from `~/.omp/agent/agents`, or `~/.omp/profiles/<name>/agent/agents` when
-`OMP_PROFILE` (or `PI_PROFILE`) names a profile, even when `PI_CODING_AGENT_DIR` moves its rules file. The
-renderers follow the same profile resolution; `OMP_AGENTS_DIR` overrides it.
+`prompts/models.json` holds the defaults. Copy `prompts/models.local.example.json` to
+`prompts/models.local.json` to override a tier, an effort map, or one role:
 
-Hermes has no per-role prompt file, so its four roles are a manual paste; delegation is configured under
-`delegation:` in `~/.hermes/config.yaml`.
+- A tier (`cheap`, `mid`, `flagship`, `apex`) is a model string, `null` to inherit the session model, or
+  `{"model": "<id or null>", "effort": "<level>"}`. It replaces the whole default entry, so a plain string
+  drops a default effort.
+- Effort is `low`, `medium`, `high`, `xhigh`, or `max`. `agents.<name>.effort` wins, then the tier's effort,
+  then the role's own. `effort_map` then translates the level into the harness's name for it.
+- `agents.<name>.tier` moves one role to another tier. An unknown role fails the render.
+- `variants` lists the effort names an OpenCode model declares. Add an entry when you point a tier at another
+  model; a mapped name that is not listed fails the render.
+- A missing `apex` falls back to `flagship`. A harness with no models at all fails unless you pass
+  `--allow-inherit`.
 
-After a real deploy, `scripts/render-agents --verify` confirms all four role files exist in each harness's agent directory.
+Role files do not prove that your account can use a model. Check the resolved model in the running harness.
 
-`shell-ro` becomes shell access only on Codex, where `sandbox_mode = "read-only"` enforces the boundary. Claude Code, OpenCode, Command Code, Antigravity, and Oh My Pi omit shell access for those agents and keep their native read and search tools.
+## Environment variables
 
-Existing `shell_ro_wrappers` settings are accepted for compatibility but no longer grant shell access. Redeploying the agents removes their references to the old `agents-shell-ro-guard.py` hook; the previously deployed hook file is left in place and is unused by the updated agents.
+Set these in the shell or scheduler that runs the command. Command-line options win over them.
 
-Model tiers and effort maps come from the tracked `prompts/models.json`; `prompts/models.local.json` overrides them. Copy `prompts/models.local.example.json` to start. An override for an unknown role fails the render; leftover `planner` and `verifier` entries are ignored with a warning. A harness with no tier map fails unless `--allow-inherit` is passed.
+| Variable | Effect |
+|---|---|
+| `AGENTS_PYTHON` | Python 3.11+ executable for the launchers; a path, not a command with flags. |
+| `AGENTS_DEPLOY_TARGETS` | Comma-separated updater targets; overrides `prompts/deploy-targets.txt`. |
+| `AGENTS_UPDATE_BRANCHES` | Comma-separated subset of `main,develop` allowed to pull; empty allows none. |
+| `AGENTS_PRIVATE_HARNESSES` | Private-overlay trust list; overrides `prompts/private-harnesses.txt`. |
+| `AGENTS_PRIVATE_PATTERNS` | More private markers for the leak linter, comma- or newline-separated. |
+| `AGENTS_OVERLAY_DIR` | Absolute path of a directory to read the gitignored files from instead of `prompts/`: `local.md`, `private.md`, `private-harnesses.txt`, `private-patterns.txt`, `deploy-targets.txt`, `models.local.json`. |
+| `CLAUDE_AGENTS_PATH`, `CODEX_AGENTS_PATH`, `OPENCODE_AGENTS_PATH`, `COMMANDCODE_AGENTS_PATH`, `ANTIGRAVITY_AGENTS_PATH`, `OMP_AGENTS_PATH` | Rules file of that harness. |
+| `HERMES_AGENTS_PATH`, `GENERIC_AGENTS_PATH` | Project rules file; required for these two targets. |
+| `CLAUDE_AGENTS_DIR`, `CODEX_AGENTS_DIR`, `OPENCODE_AGENTS_DIR`, `COMMANDCODE_AGENTS_DIR`, `ANTIGRAVITY_AGENTS_DIR`, `OMP_AGENTS_DIR` | Role directory of that harness. |
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` | Config home; moves both the rules file and the roles. |
+| `PI_CONFIG_DIR` | Oh My Pi config root relative to the home directory, default `.omp`. |
+| `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi profile; moves rules and roles. `OMP_PROFILE` wins, even when empty. |
+| `PI_CODING_AGENT_DIR` | Oh My Pi rules directory when no profile is active. It does not move the roles. |
+| `HERMES_HOME`, `HERMES_CONFIG_PATH` | Hermes home, default `~/.hermes`, or the exact config file, which wins. |
+| `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH` | Where a deploy looks for the v6 Claude hook and the settings that run it. |
+| `HOME`, `USERPROFILE` | Home directory; `USERPROFILE` applies only on native Windows. |
+| `PATH` | Lookup of Python for the launchers and of harness binaries for `--detect`. |
+| `GIT_SSH_COMMAND` | SSH command for updater pulls; default `ssh -o BatchMode=yes`. |
 
-A tier value is a model string, `null` (inherit the session model), or an object `{"model": "<id or null>", "effort": "<level>"}`. The object form is for single-model setups: point every tier at the same model and let the tier set the depth. Effort resolves in this order: `agents.<name>.effort` in the override file, then the tier's `effort`, then the role's own `effort`; `effort_map` then translates the level into the harness's vocabulary. Levels omitted from `effort_map` keep their original names, so identity entries are unnecessary. A tier in `models.local.json` replaces the whole default entry, so a plain string there drops a default tier effort. A missing `apex` falls back to `flagship`, effort included; an explicit `"apex": null` inherits instead. Tier objects and the `max` level need this version or later; older checkouts reject them.
+## Upgrade to v7
 
-## Project Instructions: Shared Or Private
+Version 7 removes the per-turn invariants hooks, the `planner` and `verifier` roles, and native Windows
+support, and it rewrites the shared rules. The full list is in [CHANGELOG.md](CHANGELOG.md).
 
-Choose per project. The default private-only layout keeps `AGENTS.md` and its
-`CLAUDE.md` companion gitignored. Opt into the following layout when colleagues
-should share the project instructions:
+1. Back up your harness settings and role files, such as `~/.claude/settings.json`, `~/.claude/hooks/`,
+   `~/.claude/agents/`, and `~/.gemini/config/hooks.json`, and your files in `prompts/`.
+2. `agents.planner` and `agents.verifier` in `prompts/models.local.json` are now ignored with a warning. Remove
+   them once you no longer need to go back.
+3. Trim overlay rules that the shared core now states. This matters most for Antigravity and its size limit.
+4. Run `scripts/update`. It deletes the old generated roles, the hook scripts, and their settings entries,
+   each after a backup. Hand-written roles and other hooks stay.
+5. If you no longer deploy to Antigravity but v6 did, also run
+   `scripts/render-invariants --harness antigravity --deploy`. Without `--deploy` it only previews.
+
+To go back, pause the schedule, because `scripts/update` does not pull on a detached HEAD. Then check out
+`v6.0.1` and run `scripts/update --no-pull`. It reinstalls the
+hooks and all six roles.
+
+## Project instructions: shared or private
+
+The default is private: keep `AGENTS.md` and its `CLAUDE.md` companion gitignored. To share project
+instructions with colleagues, use this layout:
 
 | File | Version control | Purpose |
 |---|---|---|
-| `AGENTS.md` | Tracked | Portable project context, conventions, and required checks |
+| `AGENTS.md` | Tracked | Project context, conventions, and required checks |
 | `CLAUDE.md` | Tracked symlink to `AGENTS.md` | Shared Claude instructions |
-| `AGENTS.local.md` | Ignored | Optional developer and machine details |
+| `AGENTS.local.md` | Ignored | Developer and machine details |
 | `CLAUDE.local.md` | Ignored symlink to `AGENTS.local.md` | Local Claude instructions |
 
-Start with [the shared template](templates/project/AGENTS.md.example) and
-[the local template](templates/project/AGENTS.local.md.example). Fill in real
-project context and verification commands before using the shared template.
-Do not copy globally rendered output into the shared file: it can contain the
-local and private overlays (`prompts/local.md`, `prompts/private.md`).
-
-Claude loads `CLAUDE.local.md` alongside `CLAUDE.md`. Codex's documented discovery
-loads at most one instruction file per directory; `AGENTS.override.md` replaces
-that directory's `AGENTS.md`, and fallback filenames do not append another file.
-The shared template therefore explicitly asks Codex to read the optional local
-file. This is model-followed guidance, not a native import or enforced hook.
-See [Claude memory](https://code.claude.com/docs/en/memory) and
-[Codex instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
-
-For an existing project:
-
-1. Back up the current instruction files outside the tracked tree. Review their
-   content and move private paths, environment details, and preferences into
-   `AGENTS.local.md`; retain portable project rules in `AGENTS.md`.
-2. Add the optional-local-file paragraph from the shared template to `AGENTS.md`.
-3. Remove root ignore entries for the shared `AGENTS.md` and `CLAUDE.md`. Add:
-
-   ```gitignore
-   /AGENTS.local.md
-   /CLAUDE.local.md
-   ```
-
-4. Keep an existing correct `CLAUDE.md` symlink. Where companions do not yet exist,
-   create relative links from the project root:
+1. Back up the current files. Start from the [shared template](templates/project/AGENTS.md.example) and the
+   [local template](templates/project/AGENTS.local.md.example). Move private paths and preferences into
+   `AGENTS.local.md`. Never copy rendered global output into a project; it can contain your overlays.
+2. Keep the shared template's paragraph that asks the agent to read `AGENTS.local.md`. Codex loads one
+   instruction file per directory, so it reads the local file only because of that request.
+3. Stop ignoring `AGENTS.md` and `CLAUDE.md`, and ignore `/AGENTS.local.md` and `/CLAUDE.local.md`.
+4. Create the links from the project root, without overwriting existing files:
 
    ```sh
    ln -s AGENTS.md CLAUDE.md
    ln -s AGENTS.local.md CLAUDE.local.md
    ```
 
-   Create the local companion only when the local target exists. Do not overwrite
-   existing companions blindly. Where symlinks are unsuitable, use regular
-   `CLAUDE.md` and `CLAUDE.local.md` files containing `@AGENTS.md` and
-   `@AGENTS.local.md`, respectively; keep the latter ignored.
-5. Verify with `git check-ignore -v AGENTS.local.md CLAUDE.local.md` and
-   `git status --short`. If the shared files still stay ignored, inspect global
-   excludes and `.git/info/exclude` with `git check-ignore -v AGENTS.md CLAUDE.md`.
-   Stage only the sanitized shared files and `.gitignore`, then inspect the staged
-   diff before committing. Ignore rules do not untrack previously committed files.
-6. Start fresh sessions. Ask Codex to identify the instruction files it actually
-   read, including the local file. In Claude, check `/memory`. Test with and
-   without local files; missing local configuration must not block ordinary work.
+   Where symlinks do not work, use regular files that contain `@AGENTS.md` and `@AGENTS.local.md`.
+5. Check with `git check-ignore -v AGENTS.local.md CLAUDE.local.md` and `git status --short`. Inspect the
+   staged diff before committing. Ignore rules do not untrack files that are already committed.
+6. Start new sessions. Check `/memory` in Claude, and ask Codex which instruction files it read.
 
-Each developer or worktree supplies its own ignored files. Keep cross-project
-preferences global and secret values out of instruction files. Local notes may
-adjust paths and preferences, but must not weaken shared security or required checks.
+Local notes must not weaken shared security rules or required checks, and must not hold secrets.
 
-This repository keeps its own root instruction files private. These templates
-are opt-in examples, not an automatic migration or part of global deployment.
+## Context consolidation workflow
 
-## Context Consolidation Workflow
-
-`skills/consolidate-agents-md/SKILL.md` is the canonical workflow. It retains the
-original command's memory consolidation, transcript review, and clearing behavior,
-with a manifest-checked backup archive, secret redaction, and a checksum gate before
-clearing. Its local-file steps use `tar` and `sha256sum` (`shasum -a 256` on macOS,
-PowerShell equivalents on native Windows).
-It operates on the selected project only and preserves shared versus local instructions.
-The installer installs instructions; it does not run consolidation or touch project memory.
-
-Install into explicit skill directories (Python 3.11+ required):
+`skills/consolidate-agents-md/SKILL.md` moves durable facts from project memory into the project's instruction
+files, then clears that memory after a checksummed backup. It works on one project and runs only when you
+invoke it. Installing it changes no memory. Preview, then install into each skill directory you use:
 
 ```sh
 python scripts/install_workflow.py --skills-dir "$HOME/.agents/skills" --skills-dir "$HOME/.claude/skills"
 python scripts/install_workflow.py --skills-dir "$HOME/.agents/skills" --skills-dir "$HOME/.claude/skills" --deploy
 ```
 
-The default is a dry run. All destinations are checked before writes; symlinks and
-file/directory collisions are refused. Changed regular files are backed up under
-`.backups/workflow-*`; identical files are untouched. For a symlinked skill root,
-inspect it and pass its intended real directory explicitly. Do not overwrite a link blindly.
+Codex, OpenCode, and Command Code read `~/.agents/skills`; Claude reads `~/.claude/skills`. For another
+harness, give it the path of the installed `SKILL.md` and ask it to follow the file. Changed files are backed
+up under `.backups/workflow-*`, and symlinks are refused; pass the real directory instead. To replace an old
+Claude command with the same content, add `--legacy-command "$HOME/.claude/commands/consolidate-agents-md.md"`.
 
-To migrate an existing Claude command as well, add
-`--legacy-command "$HOME/.claude/commands/consolidate-agents-md.md"` to both commands.
-This backs up and replaces the old command with the same portable content; future
-updates use the same installer. No separate command implementation is maintained.
-
-Codex and OpenCode discover user skills in `~/.agents/skills`; Claude uses
-`~/.claude/skills`. See [Codex skills](https://learn.chatgpt.com/docs/build-skills),
-[OpenCode skills](https://opencode.ai/docs/skills), and
-[Claude skills](https://code.claude.com/docs/en/skills).
-For another harness, either install into its verified skill directory or give it the
-absolute path to the installed `SKILL.md` and ask it to read and follow the workflow.
-Command Code also discovers `~/.agents/skills`; its native `~/.commandcode/skills` root
-and OpenCode's `~/.config/opencode/skills` remain valid discovery locations. Prefer one shared
-copy to avoid duplicate names. See the [skills install contract](https://github.com/iuliandita/skills/blob/main/INSTALL.md)
-for managed linking and migration; the explicit-file route remains available.
-
-Invoke with `/consolidate-agents-md [repo-path]` in Claude or
-`$consolidate-agents-md` in Codex, naming the target in your request. In other
-harnesses, ask to run `consolidate-agents-md` through their skill mechanism or
-the explicit-file route. The singular spelling `consolidate-agent-md` is a
-natural-language alias in the description, not a second installed slash command.
-
-End-of-work prompting is advisory, not a lifecycle hook: the agent suggests the
-workflow only when useful and does not consolidate automatically. Explicitly invoke
-it for edits and memory clearing, or request review-only/no-memory behavior to narrow
-the scope. Existing local policies that prohibit memory access remain effective unless
-the user explicitly overrides them. Restart the harness after installing and verify
-discovery; installation checks alone do not prove model execution behavior.
-
-## Operational Rules Only
-
-The prompt renderer writes operational coding-agent rules, not persona, identity,
-memory stores, provider credentials, model settings, MCP, plugins, or assistant profiles.
-The separately installed consolidation workflow can edit project instructions and
-clear verified project memory only when explicitly invoked.
+Restart the harness, then invoke `/consolidate-agents-md [repo-path]` in Claude or `$consolidate-agents-md` in
+Codex. Ask for review-only or no-memory behavior to narrow it.
 
 ## Messages, exit codes, and JSON output
 
-The scripts print `error:`, `warning:`, and `note:` lines to stderr, one line each, in lower case. An error names the failing object and, when one exists, the next command. The withheld-overlay line (`note: prompts/private.md withheld from ...`) is a note. Inventory and status lines on stdout, such as `would update`, `unchanged`, and `update complete`, keep their wording.
+Scripts print lower-case `error:`, `warning:`, and `note:` lines to stderr. Inventory and status lines, such as
+`would update`, `unchanged`, and `update complete`, go to stdout.
 
-Exit codes for the commands in the table below are: 0 done, 1 failed, 2 usage error, 3 a required tool is missing (Python 3.11+ for both launchers and direct Python entry points, git for `scripts/update`). `--check`, `--status`, and `--verify` exit 1 when something is missing or out of sync. Invalid or empty target selections, `--deploy` without `--target` for prompts or agents, negative backup retention counts, and conflicting modes exit 2. `scripts/update` passes through the exit code of a failing step. Every `--help` ends with its Environment and Exit codes sections.
+| Exit code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | Failed; for `--check`, `--status`, and `--verify`, something is missing or out of sync |
+| 2 | Usage error: unknown or empty target, `--deploy` without `--target`, conflicting modes, negative backup count |
+| 3 | A required tool is missing: Python 3.11+, or git for `scripts/update` |
 
-Mode flags are mutually exclusive: choose one of `--check`, `--deploy`, `--status` or `--verify`, `--list-targets`, and `--prune-backups` where supported. `--dry-run` works alone or with `--deploy` or `--prune-backups`; it conflicts with read-only inventory and check modes, including updater detection. Spell options in full; abbreviated flags are rejected.
+`scripts/update` passes through the exit code of a failing step.
 
-`--json` prints exactly one JSON object to stdout and nothing else. Human output moves to stderr and exit codes do not change. Every object has `ok` (true when the exit code is 0), `errors`, `warnings`, and `notes` (the `error:`, `warning:`, and `note:` lines), plus a `mode` and one list of records named below. The records list retains entries produced before a failure and is empty only when none were produced. Parser usage errors and unsupported or missing Python errors use `mode: null` and `records: []` when the mode is unknown. Other usage errors keep their selected mode and its records key. Unexpected exceptions exit 1 with `error: <prog>: <exception>` on stderr and no traceback, including under `--json`. Intentional exit messages keep their wording. `scripts/update` runs its steps with their output on stderr, so a failing step shows up as one `error: update failed at ...` line in `errors`.
+Choose one mode: `--check`, `--deploy`, `--status` or `--verify`, `--list-targets`, or `--prune-backups`.
+`--dry-run` works alone or with `--deploy` or `--prune-backups`. Spell options in full; abbreviations are
+rejected.
+
+`--json` prints exactly one JSON object to stdout. Human output moves to stderr, and exit codes do not change.
+Every object has:
+
+- `ok`: true when the exit code is 0.
+- `errors`, `warnings`, `notes`: the lines described above.
+- `mode`, and one list of records named in the table. After a failure the list keeps the records made so far.
+  When parsing fails or Python is unsupported, and the mode is unknown, `mode` is null and `records` is an
+  empty list.
+
+An unexpected exception exits 1 with `error: <prog>: <exception>` and no traceback. A failing step of
+`scripts/update` appears in `errors` as one `error: update failed at ...` line.
 
 | Command | `mode` | Records key | Record fields |
 |---|---|---|---|
@@ -493,40 +383,27 @@ Mode flags are mutually exclusive: choose one of `--check`, `--deploy`, `--statu
 
 ## Recovery and removal
 
-Stop only the updater schedule you configured before recovering files. For the documented
-systemd setup, use `systemctl --user disable --now agents-update.timer`; for cron or
-launchd, remove only this checkout's job. Keep unrelated jobs and settings.
+Before a deploy writes, every selected harness must render and pass its checks. Each file is then replaced
+atomically. Components deploy one after another, so a later failure can leave earlier ones updated.
 
-Deployments back up overwritten files in this checkout's `.backups/` directory by default;
-`install_workflow.py` uses `.backups/workflow-*/` bundles. The renderers accept `--backup-dir`.
-Backups plus `build/deploy-manifest.json` are the recovery path: the manifest records each
-completed file's path and content hash as it lands. Selected harnesses render and pass their
-budgets before writes begin, and individual files are replaced atomically. Deploying multiple
-components remains sequential, so a later failure can leave earlier components updated.
-Match a backup to the manifest's recorded path before restoring it; preserve the current file
-first. A corrupt manifest produces a warning and is backed up before replacement. Backup
-directories use mode 0700, backup files and new overlay-bearing outputs use 0600 on POSIX.
-Backup filenames include a bounded readable path and a source-path hash. `--prune-backups KEEP`
-on `sync-ai-prompts` retains KEEP backups per source, including recognized files in workflow
-bundles, and removes empty bundles; unrelated names and older workflow files without source
-identifiers are kept for manual recovery.
+Backups go to `.backups/` in the checkout, or to `--backup-dir`. `build/deploy-manifest.json` records the path
+and content hash of each deployed file. Both directories can hold overlay content; on POSIX, backups are
+readable only by you.
 
-Prompt and role deploys refuse existing files without their own generated header.
-To upgrade an unmanaged target, back up and review it, then pass `--adopt` to
-`sync-ai-prompts` or `render-agents` for that deployment. Existing generated
-headers remain compatible. Hermes YAML retains its entry-level merge checks.
-Environment-selected prompt or Hermes config targets inside Git worktrees receive neither
-`local.md` nor `private.md`; the installer prints a `note:`. Default global paths keep overlays
-even when the home directory belongs to a dotfiles worktree. After upgrading, preview the target
-paths and verify the generated headers. To roll back, restore the affected backup and check out
-the previous version before redeploying; restore only the affected prompt or role. Render/check
-the known-good checkout and preview its target paths before redeploying.
-`scripts/sync-ai-prompts --status` compares deployed rules with a fresh render, excluding
-the Hermes global YAML merge;
-`scripts/render-agents --verify` checks only that role files exist, not their content,
-discovery or model compatibility.
+To undo a deploy:
 
-There is no whole-suite uninstall command. Hermes recovery must preserve unrelated YAML
-keys when restoring `agent.coding_instructions`. Do not replace an entire settings file with an
-old backup if other settings changed since that deployment. Restoring a backup does not undo
-unrelated harness or model changes. See [contributing](CONTRIBUTING.md) for checks.
+1. Stop the schedule, for example `systemctl --user disable --now agents-update.timer`, or remove this
+   checkout's cron line.
+2. Save the current file, then copy the backup to the path that the manifest records. Restore only the affected
+   file. For Hermes and `settings.json`, restore only the affected entry if other settings changed since.
+3. To stay on an older version, check it out, preview with `--dry-run`, and deploy again.
+
+Prune old backups, keeping the newest 50 per source file:
+
+```bash
+scripts/sync-ai-prompts --prune-backups 50 --dry-run
+scripts/sync-ai-prompts --prune-backups 50
+```
+
+There is no uninstall command. Remove the schedule, then restore or delete the files that `--list-targets`
+names. Role files, rules files, and the Hermes entry written by this repo carry a `Generated by` marker.

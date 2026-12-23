@@ -35,8 +35,8 @@ fragment and follow the steps below.
    then `git show <commit>^:prompts/harnesses/<name>.md > prompts/harnesses/<name>.md`.
 2. Add a registry row in `scripts/render_prompts.py:HARNESSES` with `source_url`, `verified_on`, and
    `confidence`.
-3. Record the path and precedence in `docs/harness-contract.md` and `docs/surfaces.md`.
-4. Update the harness list in `README.md` and the role directories in `INSTALL.md`.
+3. Record the path and precedence in `docs/harness-contract.md`, with its role directory and surfaces.
+4. Update the harness list in `README.md` and the override variables in `INSTALL.md`.
 5. Add detection aliases to `scripts/update.py:BINARIES` and update its environment help as needed.
 6. For role support, update `AGENT_HARNESSES`, tool mappings, `RENDERERS`, `EXTENSIONS`, `TARGET_DIRS`, `NATIVE_AGENT_HOMES` where applicable, and `HARNESS_DISPLAY` in `scripts/render_agents.py`; add model defaults in `prompts/models.json`.
 7. Add or update the renderer tests.
