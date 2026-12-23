@@ -51,8 +51,8 @@
       "docs": [
         "CHANGELOG.md"
       ],
-      "fingerprint": "227257baff9aa30b4512eecba718234fda73a0b30063e2d0cd957f8b3d5d5128",
-      "note": "consolidation clearing handles final unterminated path safely"
+      "fingerprint": "468c20e9a1d3905d89c9f1b6f3363ae38075e4d49bdba86edf304a8072c3210f",
+      "note": "Changelog states the stricter checksum and clear gates and the new backup directory of the consolidation skill; README and INSTALL descriptions stay accurate."
     }
   },
   "schema": 1
