@@ -30,7 +30,6 @@ from typing import NamedTuple, TypeVar
 
 DEPLOYABLE = "deployable"
 MANUAL = "manual"
-SUPPORT_LEVELS = {DEPLOYABLE, MANUAL}
 
 EXIT_CODES_HELP = """\
 Exit codes:
