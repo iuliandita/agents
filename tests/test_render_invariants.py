@@ -117,6 +117,20 @@ def test_bad_settings_stop_the_deploy_before_any_write(installed, tmp_path, bad)
     assert installed.script.exists() and not installed.roles.exists() and not installed.backups.exists()
 
 
+@pytest.mark.parametrize("change", ["settings", "script"])
+def test_changes_after_the_preflight_survive(installed, change):
+    plan = ra.plan_hook_removal(installed.harness, installed.script.parent, installed.settings)
+    if change == "settings":
+        installed.settings.write_text(installed.settings.read_text(encoding="utf-8").replace("opus", "sonnet"), encoding="utf-8")
+    else:
+        installed.script.write_text("#!/bin/sh\necho mine\n", encoding="utf-8")
+    ra.retire_hook(installed.harness, plan, installed.backups, False)
+    if change == "settings":
+        assert json.loads(installed.settings.read_text(encoding="utf-8")) == {**installed.expected, "model": "sonnet"}
+    else:
+        assert installed.script.read_text(encoding="utf-8").endswith("echo mine\n")
+
+
 def test_failed_settings_write_keeps_the_script_for_a_rerun(installed, monkeypatch):
     replace = os.replace
 
