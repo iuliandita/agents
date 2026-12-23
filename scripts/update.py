@@ -3,9 +3,8 @@
 
 One command for first-time setup, manual refreshes, and a daily schedule. It pulls
 fast-forward only, refuses to run over local tracked edits, renders and checks, then
-deploys prompts, the Hermes merge, subagents, and the Claude and Antigravity invariants hooks for the
-listed harnesses, and finishes with a drift check. Any failing step stops the run with
-a non-zero exit so a scheduler can report it.
+deploys prompts, the Hermes merge, and subagents for the listed harnesses, and finishes with a
+drift check. Any failing step stops the run with a non-zero exit so a scheduler can report it.
 """
 from __future__ import annotations
 
@@ -133,10 +132,6 @@ def plan(repo_root: Path, targets: list[str], dry_run: bool) -> list[list[str]]:
         steps.append([str(scripts / "render_hermes.py"), deploy_flag])
     if agent_targets:
         steps.append([str(scripts / "render_agents.py"), "--target", ",".join(agent_targets), deploy_flag])
-    hook_targets = [name for name in ("claude", "antigravity") if name in targets]
-    if hook_targets:
-        harness = hook_targets[0] if len(hook_targets) == 1 else "all"
-        steps.append([str(scripts / "render_invariants.py"), "--harness", harness, deploy_flag])
     if not dry_run:
         if agent_targets:
             steps.append([str(scripts / "render_agents.py"), "--target", ",".join(agent_targets), "--verify"])

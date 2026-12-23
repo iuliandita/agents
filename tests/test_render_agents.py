@@ -135,10 +135,8 @@ def test_load_agents_reads_repo_roster():
     assert [spec.name for spec in specs] == [
         "builder",
         "explorer",
-        "planner",
         "researcher",
         "reviewer",
-        "verifier",
     ]
 
 
@@ -534,7 +532,7 @@ def test_render_all_writes_every_harness(tmp_path):
     assert set(written) == set(ra.AGENT_HARNESSES)
     for harness, paths in written.items():
         names = sorted(path.stem for path in paths)
-        assert names == ["builder", "explorer", "planner", "researcher", "reviewer", "verifier"]
+        assert names == ["builder", "explorer", "researcher", "reviewer"]
         assert all(path.suffix == ra.EXTENSIONS[harness] for path in paths)
         assert all(path.parent == tmp_path / harness for path in paths)
         if harness not in ("claude", "opencode", "commandcode"):
@@ -676,12 +674,12 @@ def test_deploy_writes_backs_up_and_cleans_stale(tmp_path, monkeypatch, capsys):
 def test_deploy_rejects_non_file_dest(tmp_path, monkeypatch):
     target = tmp_path / "claude-agents"
     target.mkdir()
-    # "verifier" sorts after "builder" and "explorer"; nothing may be written before the refusal.
-    (target / "verifier.md").mkdir()
+    # "reviewer" sorts last; nothing may be written before the refusal.
+    (target / "reviewer.md").mkdir()
     monkeypatch.setenv("CLAUDE_AGENTS_DIR", str(target))
     with pytest.raises(SystemExit, match="move it aside"):
         ra.deploy(REPO, selected=["claude"], overrides={}, dry_run=False, backup_dir=tmp_path / "b")
-    assert sorted(path.name for path in target.iterdir()) == ["verifier.md"]
+    assert sorted(path.name for path in target.iterdir()) == ["reviewer.md"]
 
 
 def test_deploy_rejects_symlink_dest(tmp_path, monkeypatch):
@@ -689,7 +687,7 @@ def test_deploy_rejects_symlink_dest(tmp_path, monkeypatch):
     target.mkdir()
     outside = tmp_path / "outside.md"
     outside.write_text("do not touch\n", encoding="utf-8")
-    (target / "verifier.md").symlink_to(outside)
+    (target / "reviewer.md").symlink_to(outside)
     monkeypatch.setenv("CLAUDE_AGENTS_DIR", str(target))
     with pytest.raises(SystemExit, match="move it aside"):
         ra.deploy(REPO, selected=["claude"], overrides={}, dry_run=False, backup_dir=tmp_path / "b")
@@ -1000,7 +998,7 @@ def test_verify_reports_missing_then_present_roles(tmp_path, capsys):
         (tmp_path / f"{spec.name}.md").write_text("x", encoding="utf-8")
 
     assert ra.verify(REPO, ["claude"], env=env) == 0
-    assert "all 6 roles present" in capsys.readouterr().out
+    assert "all 4 roles present" in capsys.readouterr().out
 
 
 def test_verify_flags_an_undeployed_harness(tmp_path):
@@ -1245,10 +1243,8 @@ def test_opencode_role_permissions_deny_unknown_tools_only_for_read_only_roles(r
     allowed = {
         "builder": {"read", "list", "grep", "glob", "edit", "bash"},
         "explorer": {"read", "list", "grep", "glob"},
-        "planner": {"read", "list", "grep", "glob", "webfetch", "websearch"},
         "researcher": {"read", "list", "grep", "glob", "webfetch", "websearch"},
         "reviewer": {"read", "list", "grep", "glob"},
-        "verifier": {"read", "list", "bash"},
     }[role.name]
     assert {tool for tool, effect in permissions.items() if effect == "allow"} == allowed
     for tool in ("edit", "bash", "task", "todowrite", "question"):

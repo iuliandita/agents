@@ -27,8 +27,8 @@ pattern (`medium`), or it is not vendored (`n/a`).
 - On Windows, `~/.claude` means `%USERPROFILE%\.claude`. `CLAUDE_CONFIG_DIR` relocates config.
 - The desktop Code tab runs the same engine and reads the same files; the Chat/Cowork tab does not
   (see `docs/surfaces.md`).
-- Skills and hooks are first-class; the `UserPromptSubmit` hook is the invariants channel.
-  `render-invariants --deploy --harness claude` installs the script and merges its settings entry.
+- Skills and hooks are first-class. This repo installs no hook; `render-agents --deploy` removes the
+  `UserPromptSubmit` hook that v6 installed.
 
 ### OpenAI Codex
 - Global rules `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`), read as `AGENTS.override.md` then
@@ -47,8 +47,8 @@ pattern (`medium`), or it is not vendored (`n/a`).
 - Permission keys include `read`, `edit` (gates `write`/`edit`/`apply_patch`), `bash`, `task`, `glob`,
   `grep`, `list`, `todowrite`, `webfetch`, `websearch`, `external_directory`, `lsp`, `skill`,
   `question`. Rendered read-only roles put `"*": deny` first, then their explicit allows and denies;
-  unlisted custom/MCP tools, `skill`, `lsp`, and `external_directory` stay denied. Builder and verifier
-  retain explicit maps without a wildcard. This uses the V1 Markdown `permission` format
+  unlisted custom/MCP tools, `skill`, `lsp`, and `external_directory` stay denied. Builder
+  retains an explicit map without a wildcard. This uses the V1 Markdown `permission` format
   ([wildcards and ordering](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/web/src/content/docs/permissions.mdx)).
 
 ### Command Code
@@ -67,11 +67,8 @@ pattern (`medium`), or it is not vendored (`n/a`).
   `~/.gemini/antigravity-cli/` (CLI, with `settings.json`, `skills/`, `plugins/`). Global MCP
   `~/.gemini/config/mcp_config.json`. Hooks `hooks.json` in `.agents/` or `~/.gemini/config/`
   (`PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`); `PreInvocation` can return
-  `injectSteps[].ephemeralMessage`, the invariants channel for this harness.
-  `render-invariants --deploy --harness antigravity` installs `invariants-preinvocation.sh` and
-  merges `invariants.PreInvocation` into global `hooks.json`, with backups and the same destination
-  and settings validation as Claude. `--antigravity-config-dir` relocates both files. With no
-  `--harness`, the invariants deploy selects both Claude and Antigravity.
+  `injectSteps[].ephemeralMessage`. This repo installs no hook; `render-agents --deploy` removes the
+  `invariants.PreInvocation` hook that v6 installed.
 - Headless: `agy -p` with `--output-format text|json|stream-json`, `--effort`, `--continue`.
 - Custom subagents: `.agents/agents/<name>.md` (workspace) or `~/.gemini/config/agents/<name>.md`
   (global), YAML frontmatter `name`, `description`, `tools` (exact names; a misspelled tool can hang the
@@ -114,8 +111,7 @@ pattern (`medium`), or it is not vendored (`n/a`).
   agents.
 - Skills `~/.omp/agent/skills`, `.omp/skills`, `~/.agents/skills`/`.agents/skills`; `~/.claude/skills`
   only when opted in. Hooks `~/.omp/agent/hooks/pre|post` and `.omp/hooks/pre|post`; extensions in
-  `<configDir>/extensions`. No documented invariants-injection channel is wired by this repo (advisory,
-  like OpenCode/Codex).
+  `<configDir>/extensions`. This repo wires no hook here.
 - Non-interactive: `omp -p`, `--mode json|rpc`; thinking depth via `--thinking <level>`. Surfaces:
   CLI/TUI, plus `omp acp` (Agent Client Protocol server) for editors; no desktop app.
 - Linux/macOS `~/.omp/`; Windows native unverified (inferred `%USERPROFILE%\.omp\`); WSL reads the WSL
@@ -166,7 +162,7 @@ as a plain model string drops the pin; use the object form with an `effort` the 
 The API model ID is `claude-haiku-5-5`, released 2026-10-07. Current Claude Code resolves `haiku` to
 Haiku 5.5 on the Anthropic API; Bedrock, Google Cloud, Microsoft Foundry, and Claude Platform on AWS
 resolve it to Haiku 4.5, which has no effort control. The Claude `cheap` tier is now the plain `haiku`
-alias, so each role keeps its own effort: explorer, researcher, and verifier use `medium`. See
+alias, so each role keeps its own effort: explorer and researcher use `medium`. See
 [Claude Code model configuration](https://code.claude.com/docs/en/model-config). The README roster has current values.
 
 Haiku 5.5 is the first Haiku with adaptive thinking and effort (`medium` default, `low` through
@@ -280,7 +276,7 @@ mode, not native multi-agent. Verify harness support before relying on this API 
 
 The Codex `mid` tier uses `gpt-6.1-terra`, released 2026-10-26. It costs $1 / $5 per million input
 and output tokens, against $2 for Sol input and $0.10 for Luna, and is the faster model. Only
-`builder` runs on `mid`, so Sol keeps `planner` and `reviewer`. The API accepts `none`, `low`,
+`builder` runs on `mid`, so Sol keeps `reviewer`. The API accepts `none`, `low`,
 `medium` (default), `high`, `xhigh`, and `max`; tool calling requires the Responses API. See the
 [GPT-6.1 Terra model reference](https://developers.openai.com/api/docs/models/gpt-6.1-terra). To keep
 `builder` on Sol, set `"mid": "gpt-6.1-sol"` under `codex.tiers` in `prompts/models.local.json`.

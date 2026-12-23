@@ -40,25 +40,6 @@ def run_json(env, script, *args):
     return proc.returncode, data
 
 
-@pytest.mark.parametrize("harness,filename", [
-    ("claude", "invariants-userpromptsubmit.sh"),
-    ("antigravity", "invariants-preinvocation.sh"),
-])
-@pytest.mark.parametrize("adopt", [False, True])
-def test_invariants_dry_run_reports_unmanaged_hook(env, tmp_path, harness, filename, adopt):
-    hook = tmp_path / filename
-    hook.write_text("user hook\n", encoding="utf-8")
-    code, data = run_json(
-        env, "render_invariants.py", "--dry-run", "--harness", harness,
-        "--hooks-dir", str(tmp_path), "--settings-path", str(tmp_path / "settings.json"),
-        "--antigravity-config-dir", str(tmp_path), *( ["--adopt"] if adopt else []),
-    )
-    assert code == 0 and data["mode"] == "deploy"
-    assert data["actions"][0]["action"] == ("would-install" if adopt else "would-replace-unmanaged")
-    assert hook.read_text(encoding="utf-8") == "user hook\n"
-    assert not (tmp_path / "settings.json").exists()
-
-
 @pytest.mark.parametrize("module_name,default_out", [
     ("render_prompts", "build/generated"), ("render_agents", "build/agents"),
     ("render_invariants", "build/generated/invariants"), ("render_hermes", "build/generated"),
@@ -82,7 +63,6 @@ def test_renderer_paths_follow_repo_root(tmp_path, module_name, default_out, kin
 @pytest.mark.parametrize("script,args,override", [
     ("render_prompts.py", ["--target", "claude"], "CLAUDE_AGENTS_PATH"),
     ("render_agents.py", ["--target", "claude"], "CLAUDE_AGENTS_DIR"),
-    ("render_invariants.py", ["--harness", "claude"], None),
     ("render_hermes.py", [], None),
     ("install_workflow.py", [], None),
 ])
@@ -101,8 +81,6 @@ def test_deploy_refuses_linked_ancestors(env, tmp_path, script, args, override, 
     extra = ["--deploy"]
     if override:
         env[override] = str(target)
-    elif script == "render_invariants.py":
-        extra += ["--hooks-dir", str(target), "--settings-path", str(tmp_path / "settings.json")]
     elif script == "render_hermes.py":
         extra += ["--path", str(target)]
     else:
@@ -111,10 +89,9 @@ def test_deploy_refuses_linked_ancestors(env, tmp_path, script, args, override, 
     assert code == 1 and data["mode"] == "deploy"
     assert kind in data["errors"][0] and "refusing to write" in data["errors"][0]
     assert list(real.iterdir()) == []
-    assert not (tmp_path / "settings.json").exists()
 
 
-@pytest.mark.parametrize("module_name", ["render_prompts", "render_agents", "render_invariants", "render_hermes"])
+@pytest.mark.parametrize("module_name", ["render_prompts", "render_agents", "render_hermes"])
 def test_render_does_not_resolve_away_linked_repo_ancestors(tmp_path, module_name):
     real = tmp_path / "repo"
     shutil.copytree(REPO / "prompts", real / "prompts", ignore=shutil.ignore_patterns("local.md", "private.md", "models.local.json"))
@@ -223,9 +200,9 @@ def test_agents_modes(env, tmp_path):
     code, data = run_json(env, "render_agents.py", "--list-targets", "--harness", "claude")
     assert code == 0 and data["targets"][0]["env_var"] == "CLAUDE_AGENTS_DIR"
     code, data = run_json(env, "render_agents.py", "--check", "--harness", "claude")
-    assert code == 0 and data["checked"] == [{"harness": "claude", "agents": 6}]
+    assert code == 0 and data["checked"] == [{"harness": "claude", "agents": 4}]
     code, data = run_json(env, "render_agents.py", "--dry-run", "--harness", "claude")
-    assert code == 0 and {a["action"] for a in data["actions"]} == {"would-create"} and len(data["actions"]) == 6
+    assert code == 0 and {a["action"] for a in data["actions"]} == {"would-create"} and len(data["actions"]) == 4
     code, data = run_json(env, "render_agents.py", "--verify", "--harness", "claude")
     assert code == 1 and data["harnesses"][0]["missing"] and "role file is missing" in data["errors"][0]
     code, data = run_json(env, "render_agents.py", "--deploy", "--harness", "claude", "--backup-dir", str(tmp_path / "b"))
@@ -233,23 +210,7 @@ def test_agents_modes(env, tmp_path):
     code, data = run_json(env, "render_agents.py", "--verify", "--harness", "claude")
     assert code == 0 and data["harnesses"][0]["missing"] == []
     code, data = run_json(env, "render_agents.py", "--harness", "claude", "--out-dir", str(tmp_path / "out"))
-    assert code == 0 and data["rendered"][0]["agents"] == 6
-
-
-def test_invariants_modes(env, tmp_path):
-    hooks, settings = tmp_path / "hooks", tmp_path / "settings.json"
-    args = ["--harness", "claude", "--hooks-dir", str(hooks), "--settings-path", str(settings), "--backup-dir", str(tmp_path / "b")]
-    code, data = run_json(env, "render_invariants.py", "--dry-run", *args)
-    assert code == 0 and [a["action"] for a in data["actions"]] == ["would-install", "would-merge"]
-    code, data = run_json(env, "render_invariants.py", "--deploy", *args)
-    assert code == 0 and [a["action"] for a in data["actions"]] == ["installed", "merged"]
-    code, data = run_json(env, "render_invariants.py", "--deploy", *args)
-    assert [a["action"] for a in data["actions"]] == ["unchanged", "unchanged"]
-    code, data = run_json(env, "render_invariants.py", *args, "--out-dir", str(tmp_path / "out"))
-    assert code == 0 and data["mode"] == "render" and data["rendered"]
-    settings.write_text("[]", encoding="utf-8")
-    code, data = run_json(env, "render_invariants.py", "--dry-run", *args)
-    assert code == 1 and "settings.json root is not an object" in data["errors"][0]
+    assert code == 0 and data["rendered"][0]["agents"] == 4
 
 
 def test_hermes_modes(env, tmp_path):
@@ -332,7 +293,7 @@ def test_unexpected_errors_preserve_records_and_hide_tracebacks(script, prog, ar
         assert output.out.count("\n") == 1
         assert data["ok"] is False and data["mode"] is not None
         assert data["errors"] == [output.err.strip()]
-        key = "harnesses" if script == "update.py" else "actions" if script == "install_workflow.py" else "rendered"
+        key = "harnesses" if script == "update.py" else "actions" if script in ("install_workflow.py", "render_invariants.py") else "rendered"
         assert data[key] == [{"action": "completed"}]
     else:
         assert output.out == ""
@@ -403,7 +364,7 @@ def test_parser_errors_have_consistent_output(env, script, args, json_output):
         assert proc.stdout == ""
 
 
-@pytest.mark.parametrize("script,prog,args", ENTRYPOINTS[:4])
+@pytest.mark.parametrize("script,prog,args", ENTRYPOINTS[:3])
 def test_deploy_dry_run_still_works(env, tmp_path, script, prog, args):
     extra = ["--harness", "claude"] if script != "render_hermes.py" else []
     proc = run(env, script, "--json", "--deploy", "--dry-run", *extra)

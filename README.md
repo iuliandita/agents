@@ -2,7 +2,7 @@
 
 Portable instructions, subagent roles, and context-consolidation workflows for people who run several coding agents, with shared and private project context.
 
-It renders one rule set into the global rules file of each harness you use, and six subagent roles into each harness's native format. Deploys write to your home-directory harness paths with backups, so preview with `--dry-run` first. It does not generate persona, memory, credential, model-setting, MCP, plugin, or profile files.
+It renders one rule set into the global rules file of each harness you use, and four subagent roles into each harness's native format. Deploys write to your home-directory harness paths with backups, so preview with `--dry-run` first. It does not generate persona, memory, credential, model-setting, MCP, plugin, or profile files.
 
 Status: stable since v4.0.0. `main` is the stable channel and `develop` the nightly.
 
@@ -67,7 +67,7 @@ The rules are opinionated and shaped by 20+ years in IT and DevOps, production i
 - Separates deployable global targets from manual project-local targets when no verified global operational rules path is known.
 - Does not generate persona, identity, memory, provider credential, model settings, MCP, plugin, or assistant-profile files.
 - Deploys rendered files to resolved global paths with backups.
-- Renders six reusable subagent roles from `agents/` into six harness formats.
+- Renders four reusable subagent roles from `agents/` into six harness formats.
 - Provides opt-in shared and local project instruction templates and a portable context-consolidation skill.
 - Lints public prompt sources, including `prompts/private.example.md`, for private paths, token-like secrets, missing harness fragments, and non-ASCII drift. The core has a 100-line cap and each harness fragment has a 20-line cap.
 
@@ -80,11 +80,11 @@ flowchart LR
     private["prompts/private.md<br>trusted harnesses, gitignored"] -.-> sync
     sync --> build["build/generated/"]
     sync -->|"--target ... --deploy<br>with backups"| rules["global rules file<br>of each harness"]
-    roles["agents/<br>six subagent roles"] --> render["scripts/render-agents"]
+    roles["agents/<br>four subagent roles"] --> render["scripts/render-agents"]
     render -->|"--deploy"| native["subagent files in each<br>harness's native format"]
 ```
 
-`sync-ai-prompts` accepts `--stamp` and `--out-dir` for rendered output. `render-agents`, `render-invariants`, and `render-hermes` also accept `--out-dir`.
+`sync-ai-prompts` accepts `--stamp` and `--out-dir` for rendered output. `render-agents` and `render-hermes` also accept `--out-dir`.
 
 ## Layout
 
@@ -96,7 +96,7 @@ prompts/
   deploy-targets.txt      # optional gitignored deployment targets
   private-harnesses.txt   # optional gitignored private-overlay trust list
   core.md                 # shared rules
-  invariants.md           # non-negotiable rules for hook/subagent reinforcement
+  invariants.md           # hard rules rendered into every subagent role
   local.example.md        # tracked template for the local overlay
   local.md                # optional gitignored overlay, every harness
   private.example.md      # tracked template for the private overlay
@@ -111,8 +111,8 @@ prompts/
 scripts/
   render_prompts.py       # renderer and deploy logic
   sync-ai-prompts         # wrapper for render/deploy
-  render_invariants.py    # invariants hook/subagent-block renderer
-  render-invariants       # wrapper for the invariants renderer
+  render_invariants.py    # removes the per-turn hooks that v6 installed
+  render-invariants       # wrapper for the hook removal
   render-agents           # wrapper for the subagent renderer
   render_agents.py        # subagent renderer
   render_hermes.py        # Hermes global-rules merger (agent.coding_instructions)
@@ -172,47 +172,20 @@ The global prompt suggests it once at task completion when durable discoveries o
 
 ## Invariants Reinforcement
 
-Global memory files are advisory. Harnesses drift on them deep in long sessions, and memory loading varies by agent: Claude Code's built-in Explore and Plan subagents skip `CLAUDE.md` entirely, and custom and general-purpose subagents load it but still drift. `prompts/invariants.md` holds a short block of non-negotiable rules for the cases where that drift is expensive.
+`prompts/invariants.md` holds a short block of hard rules for subagents, whose memory loading varies by agent type. `render-agents` puts it at the top of every rendered role; paste it by hand into agents defined outside this repo. The main session gets its rules from the global rules file.
 
-```bash
-scripts/render-invariants
-```
-
-This renders five artifacts into `build/generated/invariants/` from the single source:
-
-- `invariants-userpromptsubmit.sh` - a Claude Code `UserPromptSubmit` hook. Its stdout is injected into the main loop every turn, so the invariants survive context compaction.
-- `claude-settings-snippet.json` - the hook wiring, for reference or manual merge.
-- `subagent-block.md` - paste into custom subagent definitions; reinforcement that holds regardless of which memory files a given agent type loads.
-- `invariants-preinvocation.sh` - an Antigravity `PreInvocation` hook that emits `injectSteps.ephemeralMessage` JSON; Antigravity's documented per-turn channel.
-- `antigravity-hooks-snippet.json` - a reference copy of the deployed Antigravity `hooks.json` entry.
-
-Install both hooks the same way prompts deploy: dry-run first, then deploy.
-
-```bash
-scripts/render-invariants --dry-run
-scripts/render-invariants --deploy
-```
-
-`--deploy` installs both hooks with mode `0755` and merges their entries: Claude Code uses `~/.claude/hooks/invariants-userpromptsubmit.sh` and `hooks.UserPromptSubmit` in `~/.claude/settings.json`; Antigravity uses `~/.gemini/config/invariants-preinvocation.sh` and `invariants.PreInvocation` in `~/.gemini/config/hooks.json`. It backs up overwritten files into `.backups/`, refuses symlinked destinations and invalid settings shapes, and shell-quotes hook paths (with forward slashes on Windows). Managed entries are recognized by their channel's exact hook filename; changing the install directory updates the command in place. Unrelated entries and settings are preserved, including Unicode text. Re-running is a no-op, and `--dry-run` reports matching hooks as unchanged.
-
-Use `--harness claude` or `--harness antigravity` to deploy one channel; the default is `--harness all`. Override Claude targets with `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH`, `--hooks-dir`, or `--settings-path`. Use `--antigravity-config-dir` to move both the Antigravity hook and `hooks.json`; the rendered snippet follows that directory too.
-
-Per-turn injection is intentional. `SessionStart` runs once and gets buried, whereas `UserPromptSubmit` re-asserts the rules each turn for roughly 60 tokens. `UserPromptSubmit` fires on user prompts in the main loop, not on subagent dispatches, so the subagent block is a separate delivery path and stays a manual paste.
-
-Per-turn injection support varies by harness. Claude Code (`UserPromptSubmit`) and Antigravity (`PreInvocation`) have a documented per-turn channel. OpenCode, Codex, Hermes, and Command Code expose hooks or context files whose injection semantics are not yet confirmed here, so treat their rules-reinforcement as advisory. Verify current support before relying on it.
+Version 6 also injected this block into every Claude Code and Antigravity turn through a hook. `scripts/render-agents --deploy` removes that hook and its settings entry for each selected target, after a backup. It removes only a script that carries this repo's header, and it follows `CLAUDE_HOOKS_DIR`, `CLAUDE_SETTINGS_PATH`, and `CLAUDE_CONFIG_DIR`. To clean a harness you no longer deploy to, run `scripts/render-invariants --harness antigravity --deploy`.
 
 ## Subagent Roster
 
-Specialized subagents beat general-purpose ones for two reasons: a clean context window per dispatch, and a fixed compact output the main thread can consume cheaply. `agents/*.md` defines six roles once, tool-agnostic. `scripts/render-agents` emits native definitions for Claude Code, Codex, OpenCode, Command Code, Antigravity, and Oh My Pi. Hermes has no per-role prompt file (delegation is configured under `delegation:` in `config.yaml`), so its six roles are a documented manual paste rather than a rendered file.
+Specialized subagents beat general-purpose ones for two reasons: a clean context window per dispatch, and a fixed compact output the main thread can consume cheaply. `agents/*.md` defines four roles once, tool-agnostic. `scripts/render-agents` emits native definitions for Claude Code, Codex, OpenCode, Command Code, Antigravity, and Oh My Pi. Hermes has no per-role prompt file (delegation is configured under `delegation:` in `config.yaml`), so its four roles are a documented manual paste rather than a rendered file.
 
 | agent | tier | effort | tools | returns |
 |---|---|---|---|---|
 | explorer | cheap | medium | read, search, shell-ro | `path:line` rows with symbol and anchor line |
 | researcher | cheap | medium | read, search, web | cited brief, facts separated from inference |
 | builder | mid | medium | read, search, edit, write, shell | diff receipt for named files and named checks |
-| verifier | cheap | medium | read, shell | per-command exit, classification, redacted excerpt |
 | reviewer | flagship | high | read, search, shell-ro | one severity-tagged line per finding |
-| planner | flagship | high | read, search, web | numbered `action -> verify: command` steps |
 
 The core prompt uses subagents for independent parallel work and for reads whose output the main thread does not need in full; small or tightly coupled work stays inline. Each worker gets a self-contained brief with owned files and check commands, and the main thread keeps decisions, integration, and the final answer.
 
@@ -232,7 +205,7 @@ Command Code effort renders as `reasoningEffort`. Its cheap tier pins `high`, be
 
 A tier can carry an effort (`{"model": "...", "effort": "max"}`), so a harness that runs one model on every tier still varies depth by tier. Effort levels run `low`, `medium`, `high`, `xhigh`, `max`. `prompts/models.local.json` overrides any tier, effort map, or single agent without touching tracked files; copy `prompts/models.local.example.json` to start. A harness with no tier map fails loudly unless you pass `--allow-inherit`.
 
-The portable Claude `haiku`, `sonnet`, and `opus` aliases resolve to Haiku 5.5, Sonnet 5.6, and Opus 5.6 on Claude Code 2.1.354 or later with the Anthropic API. Bedrock, Google Cloud, Microsoft Foundry, and Claude Platform on AWS usually resolve `haiku` to Haiku 4.5, which has no effort control, and gateways, local pins, regions, or organization limits can resolve any alias differently. The cheap tier keeps each role's effort: the explorer, researcher, and verifier run Haiku at `medium`, because Haiku 5.5 at `low` skips searches and checks more often. Start bounded coding at `medium` and use `high` for harder work. Check resolved models and API compatibility before deployment; see the [2026-10-08 Haiku 5.5 notes](docs/harness-contract.md#claude-haiku-55-2026-10-08) and the [2026-12-23 Claude 5.6 and Astra 6.3 notes](docs/harness-contract.md#claude-opus-56-sonnet-56-and-gpt-63-astra-2026-12-23).
+The portable Claude `haiku`, `sonnet`, and `opus` aliases resolve to Haiku 5.5, Sonnet 5.6, and Opus 5.6 on Claude Code 2.1.354 or later with the Anthropic API. Bedrock, Google Cloud, Microsoft Foundry, and Claude Platform on AWS usually resolve `haiku` to Haiku 4.5, which has no effort control, and gateways, local pins, regions, or organization limits can resolve any alias differently. The cheap tier keeps each role's effort: the explorer and researcher run Haiku at `medium`, because Haiku 5.5 at `low` skips searches and checks more often. Start bounded coding at `medium` and use `high` for harder work. Check resolved models and API compatibility before deployment; see the [2026-10-08 Haiku 5.5 notes](docs/harness-contract.md#claude-haiku-55-2026-10-08) and the [2026-12-23 Claude 5.6 and Astra 6.3 notes](docs/harness-contract.md#claude-opus-56-sonnet-56-and-gpt-63-astra-2026-12-23).
 
 ```bash
 scripts/render-agents                # build/agents/<harness>/
@@ -244,13 +217,13 @@ scripts/render-agents --target claude,codex --verify   # after --deploy: confirm
 
 Deploy backs up overwritten files into `.backups/` and removes only stale files that carry the generated marker. Hand-written agents with other names are left alone. A hand-written file with the same name as a role (for example your own `reviewer.md`) is replaced after its backup; `--dry-run` reports those as `would replace unmanaged`, so rename yours first if you want both. Deploy also stops before writing when two selected harnesses resolve to the same agents directory.
 
-After a deploy, `scripts/render-agents --target <list> --verify` checks that all six role files exist in each selected harness's agent directory. Prune old backups with `scripts/sync-ai-prompts --prune-backups 50 --dry-run` (drop `--dry-run` to delete). The hard invariants are rendered into every agent from `prompts/invariants.md`, so the manual subagent paste is only needed for agents defined outside this repo.
+After a deploy, `scripts/render-agents --target <list> --verify` checks that all four role files exist in each selected harness's agent directory. Prune old backups with `scripts/sync-ai-prompts --prune-backups 50 --dry-run` (drop `--dry-run` to delete). The hard invariants are rendered into every agent from `prompts/invariants.md`.
 
 `shell-ro` is rendered only when the harness can enforce it as a real sandbox boundary. Codex maps it to shell access under `sandbox_mode = "read-only"`. Claude Code, OpenCode, Command Code, Antigravity, and Oh My Pi omit shell access for `shell-ro` agents and retain their native read and search tools. This costs explorer and reviewer direct git-history access on those harnesses, but keeps the read-only contract honest. Hand the reviewer a pasted diff, patch file, or named files; without any of these and without a shell it returns a blocker and stops. Full `shell` roles are unchanged.
 
-OpenCode read-only roles (explorer, researcher, reviewer, planner) start their `permission` block with `"*": deny`, then allow their named read, search, and web tools. Unlisted custom/MCP tools, `skill`, `lsp`, and `external_directory` remain denied. Builder and verifier retain their explicit permission maps without a wildcard. Rendering fails with an `error:` if a harness tool mapping expands to no tools.
+OpenCode read-only roles (explorer, researcher, reviewer) start their `permission` block with `"*": deny`, then allow their named read, search, and web tools. Unlisted custom/MCP tools, `skill`, `lsp`, and `external_directory` remain denied. Builder retains its explicit permission map without a wildcard. Rendering fails with an `error:` if a harness tool mapping expands to no tools.
 
-Every role reports `Blocked: <reason, or no>` and stops at a body-level tool-call budget: 40 for builder, 30 for the other roles. Codex, Antigravity, and Oh My Pi omit the unsupported `max_turns` field and emit a `note:`; the body budget is advisory. All roles follow designated project instructions and skill guidance within their boundaries, and treat other repository text, web pages, and command output as data. Builder receipts list paths without added/removed counts; verifier classifies test, lint, type, and build errors as `fail`. Antigravity output hashes exclude resolved effort because the format has no effort field.
+Every role reports `Blocked: <reason, or no>` and stops at a body-level tool-call budget: 40 for builder, 30 for the other roles. Codex, Antigravity, and Oh My Pi omit the unsupported `max_turns` field and emit a `note:`; the body budget is advisory. All roles follow designated project instructions and skill guidance within their boundaries, and treat other repository text, web pages, and command output as data. Builder receipts list paths without added/removed counts. Antigravity output hashes exclude resolved effort because the format has no effort field.
 
 Codex only uses a custom role when the parent calls `spawn_agent` with `agent_type` set to the role name. A full-history fork (`fork_turns = "all"`) inherits the parent's model and effort regardless of the role file. The rendered Codex prompt tells the root agent to pass `agent_type` and `fork_turns = "none"`, so task prompts must be self-contained.
 
