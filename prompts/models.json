@@ -14,7 +14,7 @@
       "cheap": "gpt-6-luna",
       "mid": "gpt-6.1-terra",
       "flagship": "gpt-6.2-sol",
-      "apex": "gpt-6.2-astra"
+      "apex": "gpt-6.3-astra"
     }
   },
   "opencode": {
@@ -49,8 +49,8 @@
         "model": "deepseek/deepseek-v4.1-flash",
         "effort": "high"
       },
-      "mid": "claude-sonnet-5-5",
-      "flagship": "claude-opus-5-5"
+      "mid": "claude-sonnet-5-6",
+      "flagship": "claude-opus-5-6"
     }
   },
   "antigravity": {
