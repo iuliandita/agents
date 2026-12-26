@@ -48,6 +48,17 @@
   ],
   "packageRules": [
     {
+      "description": "the macOS setup job tests the minimum supported Python, so its version is not a pin to bump",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "matchCurrentValue": "3.11",
+      "enabled": false
+    },
+    {
       "matchManagers": [
         "github-actions"
       ],
