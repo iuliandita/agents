@@ -441,7 +441,6 @@ def test_render_opencode_permission_map_for_shell_ro():
     assert "variant: low" in head
     assert "reasoningEffort" not in head
     assert "steps: 30" in head
-    assert "  read: allow" in head
     assert "  grep: allow" in head
     assert "  glob: allow" in head
     assert "  edit: deny" in head
@@ -1251,7 +1250,15 @@ def test_opencode_role_permissions_deny_unknown_tools_only_for_read_only_roles(r
         "researcher": {"read", "list", "grep", "glob", "webfetch", "websearch"},
         "reviewer": {"read", "list", "grep", "glob"},
     }[role.name]
-    assert {tool for tool, effect in permissions.items() if effect == "allow"} == allowed
+    read_rules = permissions["read"]
+    assert isinstance(read_rules, dict)
+    assert list(read_rules.items()) == [
+        ("*", "allow"),
+        ("*.env", "ask"),
+        ("*.env.*", "ask"),
+        ("*.env.example", "allow"),
+    ]
+    assert {tool for tool, effect in permissions.items() if effect == "allow"} == allowed - {"read"}
     for tool in ("edit", "bash", "task", "todowrite", "question"):
         if tool not in allowed:
             assert permissions[tool] == "deny"
