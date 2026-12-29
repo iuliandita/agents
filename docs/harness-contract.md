@@ -82,6 +82,9 @@ separate from a native Windows install.
   allow named tools, so custom and MCP tools stay denied. Builder has no wildcard rule.
   Reads follow OpenCode's default patterns. Roles ask before reading `*.env` and `*.env.*` and allow
   `*.env.example` and other files.
+  The prompt covers only the `read` tool. Read-only roles keep `grep`, which can return matching lines from
+  `.env` files without asking, and builder can read them through its shell. OpenCode checks the `grep`
+  permission against the search pattern, not the path, so a path rule cannot close this.
 - Effort is the model variant, and a variant the model does not declare is an error. `variants` in
   `prompts/models.json` lists the declared names, and the render fails on any other. A role that inherits the
   session model renders no variant.
