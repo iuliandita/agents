@@ -80,6 +80,8 @@ separate from a native Windows install.
 
 - Role files use the V1 `permission` map, which V2 translates. Read-only roles start with `"*": deny` and then
   allow named tools, so custom and MCP tools stay denied. Builder has no wildcard rule.
+  Reads follow OpenCode's default patterns. Roles ask before reading `*.env` and `*.env.*` and allow
+  `*.env.example` and other files.
 - Effort is the model variant, and a variant the model does not declare is an error. `variants` in
   `prompts/models.json` lists the declared names, and the render fails on any other. A role that inherits the
   session model renders no variant.
