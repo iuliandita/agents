@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Versions follow semanti
 
 ## [Unreleased]
 
+## [7.0.1] - 2026-12-30
+
+- OpenCode roles ask before the `read` tool opens `.env` files again. The role permissions replaced OpenCode's own default for them, so they were read without a prompt; `.env.example` stays allowed. The prompt covers only `read`: `grep` and builder's shell can still show their contents. Redeploy the OpenCode roles to pick it up (#269, #271).
+- CI dependencies: markdownlint-cli2 0.25.0 with katex 0.18.2, and newer CodeQL, zizmor, and Python test packages (#247, #248, #267, #268).
+
 ## [7.0.0] - 2026-12-24
 
 - Breaking: native Windows support and the maintenance scripts `scripts/check_docs_impact.py`, `check_docs_links.py`, `check_harness_docs.py`, `check_harness_contract.py`, and `scan_prompt_sources.py` are removed. On Windows, delete the `agents-update` scheduled task, then clone and deploy inside WSL; to stay on native Windows, check out `v6.0.1`. Drop the removed scripts from saved commands: `scripts/lint_prompts.py` now finds hidden Unicode and network-to-shell commands, and lychee checks anchors (#254).
