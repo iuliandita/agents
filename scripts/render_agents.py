@@ -567,6 +567,15 @@ def render_opencode(spec: AgentSpec, resolved: Resolved, invariants: str) -> str
     for tool in OPENCODE_KNOWN:
         if tool in OPENCODE_DENY_ALWAYS:
             lines.append(f"  {tool}: deny")
+        elif tool == "read" and tool in allowed:
+            # OpenCode uses the last matching rule, so repeat its .env defaults after the wildcard.
+            lines.extend((
+                "  read:",
+                '    "*": allow',
+                '    "*.env": ask',
+                '    "*.env.*": ask',
+                '    "*.env.example": allow',
+            ))
         else:
             lines.append(f"  {tool}: {'allow' if tool in allowed else 'deny'}")
     lines.append("---")
