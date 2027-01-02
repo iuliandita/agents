@@ -29,7 +29,6 @@ import re
 from pathlib import Path
 
 import render_prompts
-from render_prompts import EXIT_CODES_HELP, JsonArgumentParser, backup_existing, json_record, run_json, run_plain
 
 
 KEY = "coding_instructions"
@@ -216,21 +215,21 @@ def deploy(
         if not dry_run:
             render_prompts.record_deployed(repo_root, "hermes-config", config_path, merged)
         print(f"unchanged hermes: {config_path}")
-        json_record(harness="hermes", action="unchanged", path=str(config_path))
+        render_prompts.json_record(harness="hermes", action="unchanged", path=str(config_path))
         return 0
     if dry_run:
         if KEY in original and render_prompts.PROMPT_MARKER not in original:
             print(f"would replace unmanaged hermes {AGENT}.{KEY}: {config_path} (not written by this repo; backed up first)")
-            json_record(harness="hermes", action="would-replace-unmanaged", path=str(config_path))
+            render_prompts.json_record(harness="hermes", action="would-replace-unmanaged", path=str(config_path))
         else:
             print(f"would update hermes: {config_path}")
-            json_record(harness="hermes", action="would-update", path=str(config_path))
+            render_prompts.json_record(harness="hermes", action="would-update", path=str(config_path))
         return 0
-    backup_existing(config_path, backup_dir)
+    render_prompts.backup_existing(config_path, backup_dir)
     render_prompts.atomic_write(config_path, merged)
     render_prompts.record_deployed(repo_root, "hermes-config", config_path, merged)
     print(f"updated hermes: {config_path}")
-    json_record(harness="hermes", action="updated", path=str(config_path))
+    render_prompts.json_record(harness="hermes", action="updated", path=str(config_path))
     return 0
 
 
@@ -244,12 +243,12 @@ Environment:
   AGENTS_OVERLAY_DIR       Directory read for the gitignored overlay files instead of prompts/.
   HOME                     Resolves the default ~/.hermes/config.yaml.
 
-""" + EXIT_CODES_HELP
+""" + render_prompts.EXIT_CODES_HELP
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     repo_root = Path(__file__).resolve().parents[1]
-    parser = JsonArgumentParser(
+    parser = render_prompts.JsonArgumentParser(
         allow_abbrev=False,
         description="Merge the shared core into Hermes global rules.",
         epilog=HELP_EPILOG,
@@ -272,17 +271,17 @@ def run(args: argparse.Namespace) -> int:
         return deploy(args.repo_root, config_path, args.backup_dir, args.dry_run, env_override=env_override)
     preview = render_preview(args.repo_root, args.out_dir)
     print(f"rendered hermes: {preview}")
-    json_record(harness="hermes", path=str(preview))
+    render_prompts.json_record(harness="hermes", path=str(preview))
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if not args.json:
-        return run_plain(lambda: run(args), "render-hermes")
+        return render_prompts.run_plain(lambda: run(args), "render-hermes")
     if args.deploy or args.dry_run:
-        return run_json(lambda: run(args), "render-hermes", "actions", mode="deploy", dry_run=args.dry_run)
-    return run_json(lambda: run(args), "render-hermes", "rendered", mode="render")
+        return render_prompts.run_json(lambda: run(args), "render-hermes", "actions", mode="deploy", dry_run=args.dry_run)
+    return render_prompts.run_json(lambda: run(args), "render-hermes", "rendered", mode="render")
 
 
 if __name__ == "__main__":
